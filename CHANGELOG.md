@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.12.1
+
+- Fix archive upgrades from v0.11.0 and older installs by making the new pulse module version-aware during validation.
+- Add regression coverage for upgrading installations that predate the pulse module.
+
 ## 0.12.0
 
 - Add a synchronized pulse to running tool borders and the active TODO task indicator.
