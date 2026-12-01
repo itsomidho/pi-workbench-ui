@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.12.0
+
+- Add a synchronized pulse to running tool borders and the active TODO task indicator.
+- Stop and reset the pulse cleanly when work settles or the session shuts down.
+- Add regression coverage and package the pulse module in archive installs.
+
 ## 0.11.0
 
 - Expand `/ui help` with searchable guidance for all 18 UI settings: purpose, current/default values, allowed values and draft-only examples.
