@@ -79,7 +79,7 @@ for (const file of ['index.ts', 'settings.ts', 'ask.ts']) regular(file);
 if (major > 0n || minor >= 4n) regular('prompt-borders.ts');
 if (major > 0n || minor >= 7n) regular('token-usage.ts');
 if (major > 0n || minor >= 8n) { regular('task-usage.ts'); regular('task-dashboard.ts'); }
-if (major > 0n || minor >= 9n) { regular('prompt-suggestions.ts'); regular('activity-status.ts'); }
+if (major > 0n || minor >= 9n) { regular('prompt-suggestions.ts'); regular('activity-status.ts'); regular('activity-pulse.ts'); }
 if (major > 0n || minor >= 10n) {
   for (const file of ['working-tree.ts', 'changes-panel.ts', 'command-help.ts', 'modal-frame.ts']) regular(file);
 }

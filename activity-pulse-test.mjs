@@ -1,0 +1,25 @@
+import assert from 'node:assert/strict';
+import { ActivityPulse } from './activity-pulse.ts';
+
+let redraws = 0;
+const pulse = new ActivityPulse(() => redraws++);
+assert.equal(pulse.active, false);
+assert.equal(pulse.color('warning'), 'warning');
+pulse.set('agent', true);
+assert.equal(pulse.active, true);
+assert.equal(pulse.color('warning'), 'warning');
+pulse.advance();
+assert.equal(redraws, 1);
+assert.equal(pulse.color('warning'), 'accent');
+pulse.set('tool', true);
+pulse.set('agent', false);
+pulse.advance();
+assert.equal(pulse.color('warning'), 'warning');
+pulse.set('tool', false);
+assert.equal(pulse.active, false);
+assert.equal(pulse.currentPhase, 0);
+assert.equal(pulse.color('warning'), 'warning');
+pulse.advance();
+assert.equal(redraws, 2, 'inactive pulses do not redraw');
+pulse.reset();
+console.log('PASS: shared activity pulse phase and cleanup');

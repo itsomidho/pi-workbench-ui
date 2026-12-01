@@ -11,6 +11,7 @@ import { PromptHistory, promptText, registerPromptSuggestions, renderHistoryGhos
 import { registerActivityStatus } from './activity-status.ts';
 import { openChangesPanel } from './changes-panel.ts';
 import { openCommandHelp, uiCommandCompletions } from './command-help.ts';
+import { ActivityPulse } from './activity-pulse.ts';
 
 type Item = { text: string; status: 'pending' | 'in_progress' | 'completed' };
 type Plan = { title: string; items: Item[] };
@@ -178,6 +179,7 @@ export default function (pi: ExtensionAPI) {
     }
   });
   let activeUI: TUI | undefined;
+  const pulse = new ActivityPulse(() => activeUI?.requestRender());
   const tokenUsage = registerTokenUsage(pi, () => settings.enabled && settings.tokenUsage, () => activeUI?.requestRender());
   const pendingTitles = new Map<string, string>();
   const titles = new Map<string, string>();
@@ -200,13 +202,18 @@ export default function (pi: ExtensionAPI) {
     pi.appendEntry('workbench-title', { id: event.toolCallId, title });
     activity.updateTitle(ctx, event.toolCallId, title);
   });
+  pi.on('agent_start', () => {
+    pulse.set('agent', true);
+    activeUI?.requestRender();
+  });
   pi.on('agent_settled', () => {
+    pulse.set('agent', false);
     pendingTitles.clear();
     // A clean fullscreen repaint clears stale rows left after streaming or
     // component height changes. Never deduplicate or modify message content.
     if (settings.enabled && activeUI?.mode === 'fullscreen') activeUI.requestRender(true);
   });
-  pi.on('session_shutdown', () => { activeUI = undefined; editorUI = undefined; promptHistory.clear(); });
+  pi.on('session_shutdown', () => { pulse.reset(); activeUI = undefined; editorUI = undefined; promptHistory.clear(); });
   pi.registerCommand('ui', {
     description: 'help | changes | settings | set <key> <value> | redraw | reset | enable',
     getArgumentCompletions: uiCommandCompletions,
@@ -250,7 +257,7 @@ export default function (pi: ExtensionAPI) {
         const start = todoViewport.start(plan.items);
         const shown = plan.items.slice(start, start + todoViewport.size);
         return ['', theme.fg('accent', `TODO · ${clean(plan.title)} · ${done}/${plan.items.length}`),
-          ...(shown.length ? shown.map(i => theme.fg(i.status === 'in_progress' ? 'accent' : i.status === 'completed' ? 'success' : 'dim',
+          ...(shown.length ? shown.map(i => theme.fg(i.status === 'in_progress' ? pulse.color('accent', 'warning') : i.status === 'completed' ? 'success' : 'dim',
             `  ${i.status === 'completed' ? '✓' : i.status === 'in_progress' ? '▸' : '□'}  ${clean(i.text)}`)) : [theme.fg('dim', '  No tasks yet · use /think to discuss and plan your task')]),
           ...(plan.items.length > todoViewport.size ? [theme.fg('dim', `  ${start + 1}–${start + shown.length} of ${plan.items.length} · Alt+K ↑ / Alt+J ↓ · ${todoViewport.following ? 'following' : '/todos follow'}`)] : []),
           '',
@@ -517,8 +524,10 @@ export default function (pi: ExtensionAPI) {
       renderCall(args, theme, context) {
         const child = original.renderCall?.(args, childTheme(theme), childContext(context)) ?? new Text(_name, 0, 0);
         const state = context.state ??= {};
-        return remember(gutter(frame(child, titles.get(context.toolCallId) ?? toolTitle(_name, args), 'top', s => theme.fg(
-          state.workbenchBorderStatus ?? (context.isError ? settings.errorColor : context.durationMs != null ? settings.successColor : context.executionStarted ? settings.runningColor : settings.pendingColor), s), false, settings), settings.padding), child);
+        return remember(gutter(frame(child, titles.get(context.toolCallId) ?? toolTitle(_name, args), 'top', s => {
+          const status = state.workbenchBorderStatus ?? (context.isError ? settings.errorColor : context.durationMs != null ? settings.successColor : context.executionStarted ? settings.runningColor : settings.pendingColor);
+          return theme.fg(status === settings.runningColor ? pulse.color(status, status === 'accent' ? 'warning' : 'accent') : status, s);
+        }, false, settings), settings.padding), child);
       },
       renderResult(result, options, theme, context) {
         const child = original.renderResult?.(result, options, childTheme(theme), childContext(context)) ?? new Text(result.content.map(c => c.type === 'text' ? c.text : '[image]').join('\n'), 0, 0);
@@ -530,7 +539,7 @@ export default function (pi: ExtensionAPI) {
           return `${options.isPartial ? 'running' : context.isError ? 'error' : 'done'}${timing}`;
         };
         state.workbenchBorderStatus = options.isPartial ? settings.runningColor : context.isError ? settings.errorColor : settings.successColor;
-        return remember(gutter(frame(preview(child, settings.previewLines, options.expanded || context.isError, result.content?.filter((c: any) => c.type === 'text').map((c: any) => c.text).join('\n') ?? '', ['bash', 'powershell'].includes(_name)), label, 'bottom', s => theme.fg(state.workbenchBorderStatus, s), true, settings, result.content?.some((c: any) => c.type === 'text' && c.text?.trim() && c.text.trim() !== '(no output)'), () => settings.tokenUsage ? tokenUsage.label(context.toolCallId, theme) : ''), settings.padding), child);
+        return remember(gutter(frame(preview(child, settings.previewLines, options.expanded || context.isError, result.content?.filter((c: any) => c.type === 'text').map((c: any) => c.text).join('\n') ?? '', ['bash', 'powershell'].includes(_name)), label, 'bottom', s => theme.fg(state.workbenchBorderStatus === settings.runningColor ? pulse.color(state.workbenchBorderStatus, state.workbenchBorderStatus === 'accent' ? 'warning' : 'accent') : state.workbenchBorderStatus, s), true, settings, result.content?.some((c: any) => c.type === 'text' && c.text?.trim() && c.text.trim() !== '(no output)'), () => settings.tokenUsage ? tokenUsage.label(context.toolCallId, theme) : ''), settings.padding), child);
       },
     };
   });

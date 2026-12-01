@@ -31,7 +31,7 @@ exit "${FAIL_PI:-0}"
         path.write_text(content)
         path.chmod(0o755)
     def make_archive(self, name='pi-workbench-ui', version='0.11.0', missing_prompt=False, missing_tokens=False, missing_task=None):
-        files = {'package.json': json.dumps({'name': name, 'version': version, 'pi': {'extensions': ['./index.ts']}}), 'index.ts': '// test', 'settings.ts': '// test', 'ask.ts': '// test', 'prompt-borders.ts': '// test', 'token-usage.ts': '// test', 'task-usage.ts': '// test', 'task-dashboard.ts': '// test', 'prompt-suggestions.ts': '// test', 'activity-status.ts': '// test', 'working-tree.ts': '// test', 'changes-panel.ts': '// test', 'command-help.ts': '// test', 'modal-frame.ts': '// test'}
+        files = {'package.json': json.dumps({'name': name, 'version': version, 'pi': {'extensions': ['./index.ts']}}), 'index.ts': '// test', 'settings.ts': '// test', 'ask.ts': '// test', 'prompt-borders.ts': '// test', 'token-usage.ts': '// test', 'task-usage.ts': '// test', 'task-dashboard.ts': '// test', 'prompt-suggestions.ts': '// test', 'activity-status.ts': '// test', 'activity-pulse.ts': '// test', 'working-tree.ts': '// test', 'changes-panel.ts': '// test', 'command-help.ts': '// test', 'modal-frame.ts': '// test'}
         if missing_prompt:
             files.pop('prompt-borders.ts')
         if missing_tokens:
