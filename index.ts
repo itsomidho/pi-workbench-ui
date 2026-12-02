@@ -179,7 +179,7 @@ export default function (pi: ExtensionAPI) {
     }
   });
   let activeUI: TUI | undefined;
-  const pulse = new ActivityPulse(() => activeUI?.requestRender());
+  const pulse = new ActivityPulse(() => activeUI?.requestRender(), () => ({ reducedMotion: settings.reducedMotion, pulseSpeed: settings.pulseSpeed }));
   const tokenUsage = registerTokenUsage(pi, () => settings.enabled && settings.tokenUsage, () => activeUI?.requestRender());
   const pendingTitles = new Map<string, string>();
   const titles = new Map<string, string>();

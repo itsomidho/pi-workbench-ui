@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { homedir } from 'node:os';
-export const defaults = { enabled: true, padding: 1, verticalPadding: 1, todos: true, tokenUsage: true, activityStatus: true, activityChars: false, promptSuggestions: false, promptBorders: true, promptStyle: 'right', promptLabel: 'You', promptBorderColor: '#5F929B', footer: 'detailed', previewLines: 12, pendingColor: 'borderMuted', runningColor: 'warning', successColor: 'borderMuted', errorColor: 'error' };
+export const defaults = { enabled: true, padding: 1, verticalPadding: 1, todos: true, tokenUsage: true, activityStatus: true, activityChars: false, promptSuggestions: false, promptBorders: true, promptStyle: 'right', promptLabel: 'You', promptBorderColor: '#5F929B', footer: 'detailed', previewLines: 12, reducedMotion: false, pulseSpeed: 'normal', pendingColor: 'borderMuted', runningColor: 'warning', successColor: 'borderMuted', errorColor: 'error' };
 export type UISettings = typeof defaults;
 const colors = ['borderMuted', 'muted', 'dim', 'accent', 'warning', 'success', 'error'];
 type SettingDefinition = { description: string; example: string | number | boolean } & (
@@ -24,6 +24,8 @@ export const settingDefinitions: Record<keyof UISettings, SettingDefinition> = {
   promptBorderColor: { kind: 'color', hex: true, description: 'Submitted prompt border/accent color.', example: '#5F929B' },
   footer: { kind: 'enum', values: ['compact', 'detailed'], description: 'Footer detail level; detailed includes location.', example: 'compact' },
   previewLines: { kind: 'integer', min: 3, max: 100, description: 'Extra line limit for collapsed tool previews; expand for full output.', example: 12 },
+  reducedMotion: { kind: 'boolean', description: 'Disable animated pulse redraws while keeping static running colors.', example: false },
+  pulseSpeed: { kind: 'enum', values: ['slow', 'normal', 'fast'], description: 'Running pulse interval: slow, normal, or fast.', example: 'normal' },
   pendingColor: { kind: 'color', description: 'Tool frame color before execution.', example: 'borderMuted' },
   runningColor: { kind: 'color', description: 'Tool frame color during execution.', example: 'warning' },
   successColor: { kind: 'color', description: 'Tool frame color after successful execution.', example: 'success' },

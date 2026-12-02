@@ -1,4 +1,7 @@
 export type PulseRender = () => void;
+export type PulseOptions = { reducedMotion: boolean; pulseSpeed: 'slow' | 'normal' | 'fast' };
+
+const speedIntervals = { slow: 700, normal: 450, fast: 250 } as const;
 
 // One shared phase keeps active surfaces synchronized and avoids one timer per tool.
 export class ActivityPulse {
@@ -6,11 +9,13 @@ export class ActivityPulse {
   private timer?: ReturnType<typeof setInterval>;
   private phase = 0;
   private readonly redraw: PulseRender;
-  private readonly intervalMs: number;
+  private readonly options: () => PulseOptions;
+  private readonly fixedInterval?: number;
 
-  constructor(redraw: PulseRender, intervalMs = 450) {
+  constructor(redraw: PulseRender, optionsOrInterval: (() => PulseOptions) | number = 450) {
     this.redraw = redraw;
-    this.intervalMs = intervalMs;
+    if (typeof optionsOrInterval === 'number') this.fixedInterval = optionsOrInterval;
+    this.options = typeof optionsOrInterval === 'function' ? optionsOrInterval : () => ({ reducedMotion: false, pulseSpeed: 'normal' });
   }
 
   get active() { return this.sources.size > 0; }
@@ -36,12 +41,13 @@ export class ActivityPulse {
   }
 
   color(base: string, alternate = 'accent') {
-    return this.active && this.phase ? alternate : base;
+    return this.active && !this.options().reducedMotion && this.phase ? alternate : base;
   }
 
   private startTimer() {
-    if (this.timer) return;
-    this.timer = setInterval(() => this.advance(), this.intervalMs);
+    if (this.timer || !this.active || this.options().reducedMotion) return;
+    const interval = this.fixedInterval ?? speedIntervals[this.options().pulseSpeed];
+    this.timer = setInterval(() => this.advance(), interval);
   }
 
   private stopTimer() {

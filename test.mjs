@@ -444,19 +444,26 @@ console.log(`PERF: 2000-line frame cold ${coldMs.toFixed(2)}ms; 1000 cached draw
 const { defaults, loadSettings, saveSetting, validateSetting } = await jiti.import('./settings.ts');
 assert.equal(validateSetting('padding', 4), false);
 assert.equal(validateSetting('runningColor', 'bad-color'), false);
+assert.equal(validateSetting('reducedMotion', false), true);
+assert.equal(validateSetting('pulseSpeed', 'fast'), true);
+assert.equal(validateSetting('pulseSpeed', 'instant'), false);
 assert.equal(validateSetting('footer', 'compact'), true);
 let reloads = 0;
 const commandCtx = { ...ctx, reload: async () => { reloads++; } };
 await commands.ui.handler('set padding 2', commandCtx);
 assert.equal(loadSettings().padding, 2);
+await commands.ui.handler('set reducedMotion true', commandCtx);
+assert.equal(loadSettings().reducedMotion, true);
+await commands.ui.handler('set pulseSpeed fast', commandCtx);
+assert.equal(loadSettings().pulseSpeed, 'fast');
 await commands.ui.handler('reset', commandCtx);
 assert.equal(loadSettings().enabled, false);
 assert.strictEqual(resolver('bash', () => original), original);
 await commands.ui.handler('enable', commandCtx);
 assert.equal(loadSettings().enabled, true);
-assert.equal(reloads, 3);
+assert.equal(reloads, 5);
 await commands.ui.handler('set padding 99', commandCtx);
-assert.equal(reloads, 3);
+assert.equal(reloads, 5);
 assert.equal(loadSettings().padding, 2);
 for (const padding of [0, 1, 2, 3]) {
  await commands.ui.handler(`set padding ${padding}`, commandCtx);
