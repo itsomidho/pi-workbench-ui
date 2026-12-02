@@ -32,7 +32,7 @@ Extensions execute with your user permissions. Review code before installation.
 curl -fsSL https://raw.githubusercontent.com/itsomidho/pi-workbench-ui/main/install.sh | bash
 ```
 
-This downloads the tagged **v0.12.1** archive into `~/.pi-workbench-ui` and registers the local directory with Pi. It requires Bash, curl, tar, Node.js 22.13+, GNU mv, and an installed `pi` command. On repeat runs it safely updates recognized older archive installs and backs up the previous copy; it refuses Git checkouts, symlinks, unrelated directories, and downgrades. Review remote scripts before running them; see [Installation and updates](docs/installation.md) for download-first instructions, options and archive updates.
+This downloads the tagged **v0.13.0** archive into `~/.pi-workbench-ui` and registers the local directory with Pi. It requires Bash, curl, tar, Node.js 22.13+, GNU mv, and an installed `pi` command. On repeat runs it safely updates recognized older archive installs and backs up the previous copy; it refuses Git checkouts, symlinks, unrelated directories, and downgrades. Review remote scripts before running them; see [Installation and updates](docs/installation.md) for download-first instructions, options and archive updates.
 
 Alternatively, let Pi manage a Git package:
 
@@ -101,7 +101,7 @@ This is a snapshot of **all Git changes**, not an attribution of edits to the cu
 
 ## Live working indicator
 
-The existing Pi spinner shows short activity labels such as **Waiting for model**, **Editing index.ts**, **Running 2 tools**, and **Writing reply**. Labels use tool and streaming events, not a separate AI request. The indicator uses explicit tool titles or leading shell title comments where available; otherwise it shows a short action or filename, never full command bodies or tool output. Run `/ui set activityStatus false` to keep Pi’s default label. Optionally try `/ui set activityChars true` for **Writing reply · 128 chars**. This counts streamed reply text (Unicode code points, including spaces and Markdown), not thinking, tool output or tokens, and resets on each model turn. Turn it off with `/ui set activityChars false`.
+The existing Pi spinner shows short activity labels such as **Waiting for model**, **Editing index.ts**, **Running 2 tools**, and **Writing reply**. Running tool borders and the active TODO item share a subtle pulse; use `/ui set reducedMotion true` to disable animation or `/ui set pulseSpeed slow|normal|fast` to tune its interval. Labels use tool and streaming events, not a separate AI request. The indicator uses explicit tool titles or leading shell title comments where available; otherwise it shows a short action or filename, never full command bodies or tool output. Run `/ui set activityStatus false` to keep Pi’s default label. Optionally try `/ui set activityChars true` for **Writing reply · 128 chars**. This counts streamed reply text (Unicode code points, including spaces and Markdown), not thinking, tool output or tokens, and resets on each model turn. Turn it off with `/ui set activityChars false`.
 
 ## Inline prompt suggestions
 

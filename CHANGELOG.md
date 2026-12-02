@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.13.0
+
+- Add `reducedMotion` and `pulseSpeed` settings for accessible control of the running tool/TODO pulse.
+- Document slow, normal, and fast pulse intervals and static reduced-motion behavior.
+- Add regression coverage for motion settings validation, persistence, and pulse behavior.
+
 ## 0.12.1
 
 - Fix archive upgrades from v0.11.0 and older installs by making the new pulse module version-aware during validation.
