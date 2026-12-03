@@ -65,6 +65,7 @@ Status is limited to 1 MiB and 1,000 listed paths. Each preview section is limit
 - `index.ts`: extension, UI components, tool presentation and session state.
 - `ask.ts`, `ask-test.mjs`, `ask-terminal-test.py`: Ask component/tool and keyboard/runtime tests.
 - `settings.ts`: validated persistent settings.
+- `footer-layout.ts`: presentation-only footer layout, prioritizing whole model/context/usage fields at narrow widths without changing recorded totals or companion statuses.
 - `command-help.ts`, `modal-frame.ts`, `command-help-test.mjs`, `command-help-terminal-test.py`: searchable command catalog, shared overlay frame and draft-only selection tests.
 - `working-tree.ts`, `changes-panel.ts`, `changes-test.mjs`, `changes-terminal-test.py`: bounded Git status/preview, keyboard overlay and disposable Git fixture tests.
 - `prompt-suggestions.ts`, `prompt-suggestions-test.mjs`, `prompt-suggestions-terminal-test.py`: bounded history matching, ghost-text rendering, final-response parsing/lifecycle tests and a real Pi loopback-provider acceptance test.

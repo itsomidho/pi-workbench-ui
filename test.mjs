@@ -15,6 +15,7 @@ const jiti = createJiti(import.meta.url, { alias: {
   'typebox': require.resolve('typebox'),
 } });
 const { default: extension, frame, validPlan, gutterLine, footerStats, formatFooterUsage, toolTitle, preview, TodoViewport } = await jiti.import('./index.ts');
+const { layoutFooter } = await jiti.import('./footer-layout.ts');
 const { visibleWidth, Text, CURSOR_MARKER } = await import(require.resolve('@earendil-works/pi-tui'));
 const events = {}, commands = {}, shortcuts = {}, entries = [], tools = [], notifications = [];
 let resolver, widget, footerFactory, editorFactory;
@@ -438,6 +439,36 @@ integrationCtx.sessionManager.getLeafId = () => 'new-branch';
 integrated.invalidate();
 assert.match(integrated.render(240).join('\n'), /→ unknown/);
 integrated.dispose();
+// Responsive footer: keep essential context, and never split a partial metric.
+const layoutFixture = {
+ location: '/a/long/development/path/workbench (main) · a named session', shortLocation: 'workbench (main)',
+ model: 'router/auto · high → test-provider/actual-model · high', shortModel: 'router → actual-model',
+ context: 'ctx 23.6%/500.0k', usage: '↑≥1251 ↓0 R— W— CH90.0% $≥0.0006', statuses: 'CPU: 25% · attention needed', compact: false,
+};
+const narrowFooter = layoutFooter(38, layoutFixture);
+assert.deepEqual(narrowFooter, ['workbench (main)', 'router → actual-model', 'ctx 23.6%/500.0k ↑≥1251 ↓0 $≥0.0006 R—', 'CPU: 25% · attention needed']);
+assert.deepEqual(layoutFooter(38, { ...layoutFixture, compact: true }), narrowFooter.slice(1));
+for (const width of [78, 118]) {
+ const full = layoutFooter(width, layoutFixture).join('\n');
+ assert.match(full, /a named session/); assert.match(full, /CH90\.0%/);
+ assert.match(full, /router\/auto · high → test-provider\/actual-model · high/);
+}
+for (const width of [0, 1, 2, 5, 20, 38, 58, 78, 118]) {
+ assert.ok(layoutFooter(width, layoutFixture).every(row => visibleWidth(row) <= width));
+}
+assert.ok(!layoutFooter(28, { ...layoutFixture, usage: '↑≥123456789012345 ↓—' }).some(row => /↑≥/.test(row)), 'do not show a clipped lower bound');
+for (const verticalPadding of [0, 1, 3]) {
+ const draw = (width, usage) => frame(new Text('body', 0, 0), 'done', 'bottom', s => s, true, { ...defaultsForAnsi(), verticalPadding }, true, () => usage).render(width);
+ const wrappingUsage = 'shared turn: ↑120 ↓878 R248.4k W300';
+ const small = draw(30, wrappingUsage);
+ const plain = draw(30, '');
+ const wrapped = small.filter(row => !/body|Output|done/.test(row) && /[^ │]/.test(row));
+ assert.ok(wrapped.length > 0);
+ assert.equal(small.length - plain.length, Math.max(0, wrapped.length - verticalPadding));
+ assert.ok(small.every(row => visibleWidth(row) === 30));
+ assert.equal(draw(120, wrappingUsage).length, draw(120, '').length);
+}
+console.log('PASS: narrow footer priorities, atomic usage fields, companion statuses and consistent tool usage spacing');
 // Performance regression: no session scan or context projection per keystroke.
 let scans = 0, projections = 0;
 const perfCtx = { ...integrationCtx,

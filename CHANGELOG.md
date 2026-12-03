@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.13.1
+
+- Keep model and context visible in narrow footers, show only whole usage fields that fit, and reuse bottom frame spacing for wrapped usage labels.
+
+- Calculate footer cache hit from the active branch’s latest assistant, while retaining cumulative session totals.
+- Display missing usage as unknown and partial usage as a lower bound instead of silently showing zero or complete totals.
+- Keep generated preview-truncation notices out of syntax-highlighted source rows and preserve warning styling.
+- Add reduced-motion and pulse-speed settings for the shared activity pulse.
+- Validate the footer layout module before replacing an archive installation.
+
 ## 0.13.0
 
 - Add `reducedMotion` and `pulseSpeed` settings for accessible control of the running tool/TODO pulse.

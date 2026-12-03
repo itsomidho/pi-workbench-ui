@@ -12,6 +12,7 @@ import { registerActivityStatus } from './activity-status.ts';
 import { openChangesPanel } from './changes-panel.ts';
 import { openCommandHelp, uiCommandCompletions } from './command-help.ts';
 import { ActivityPulse } from './activity-pulse.ts';
+import { layoutFooter } from './footer-layout.ts';
 
 type Item = { text: string; status: 'pending' | 'in_progress' | 'completed' };
 type Plan = { title: string; items: Item[] };
@@ -100,7 +101,10 @@ export function frame(child: Component, label: string | (() => string), edge: 't
       const blank = side + ' '.repeat(inner) + side;
       const space = Array(layout.verticalPadding).fill(blank);
       const usageRows = usage && !inlineUsage ? wrapTextWithAnsi(usage, contentWidth).map(line => side + ' '.repeat(padding) + color(truncateToWidth(line, contentWidth)) + ' '.repeat(Math.max(0, contentWidth - visibleWidth(line)) + padding) + side) : [];
-      return cached = edge === 'top' ? [rule, ...space, ...body, ...space] : [...(outputHeading && hasOutput ? [separator, ...space] : []), ...body, ...(hasOutput ? space : []), ...usageRows, rule];
+      // At narrow widths, inline usage becomes a footer row. Let those rows
+      // occupy the existing bottom breathing room before adding more height.
+      const trailingSpace = hasOutput ? space.slice(usageRows.length) : [];
+      return cached = edge === 'top' ? [rule, ...space, ...body, ...space] : [...(outputHeading && hasOutput ? [separator, ...space] : []), ...body, ...trailingSpace, ...usageRows, rule];
     },
   };
 }
@@ -486,13 +490,15 @@ export default function (pi: ExtensionAPI) {
           const cwd = process.env.HOME && ctx.cwd.startsWith(process.env.HOME + '/') ? '~' + ctx.cwd.slice(process.env.HOME.length) : ctx.cwd;
           const sessionName = ctx.sessionManager.getSessionName();
           const location = clean(`${cwd}${branch ? ` (${branch})` : ''}${sessionName ? ` · ${sessionName}` : ''}`);
+          const shortLocation = clean(`${cwd.split(/[\\/]/).filter(Boolean).at(-1) ?? cwd}${branch ? ` (${branch})` : ''}`);
           const { last } = stats;
           const window = usage?.contextWindow ?? ctx.model?.contextWindow;
-          const usageLine = `${formatFooterUsage(stats)} ctx ${usage?.percent != null ? usage.percent.toFixed(1) + '%' : '?'}${window ? '/' + formatTokens(window) : ''}`;
+          const context = `ctx ${usage?.percent != null ? usage.percent.toFixed(1) + '%' : '?'}${window ? '/' + formatTokens(window) : ''}`;
           const selected = ctx.model ? `${ctx.model.provider ? ctx.model.provider + '/' : ''}${ctx.model.id}` : 'no model';
           const physical = last?.provider && last?.model && last.provider !== 'router' ? `${last.provider}/${last.model}` : undefined;
           const routed = ctx.model?.provider === 'router';
           const modelLine = clean(`${selected} · ${pi.getThinkingLevel()}${routed ? ` → ${physical ?? 'unknown'}${physical && last.thinkingLevel ? ` · ${last.thinkingLevel}` : ''}` : physical && physical !== selected ? ` · last: ${physical}` : ''}`);
+          const shortModel = clean(routed ? `router → ${physical ? last.model : 'unknown'}` : `${ctx.model?.id ?? 'no model'} · ${pi.getThinkingLevel()}`);
           // Preserve ALL setStatus entries, including pi-usage-status and router.
           const statuses = [...data.getExtensionStatuses().entries()].map(([key, value]) => {
             if (key !== 'usage-limits') return value;
@@ -502,15 +508,10 @@ export default function (pi: ExtensionAPI) {
           }).filter(Boolean).join(' · ');
           const inner = Math.max(0, width - Math.min(settings.padding, Math.max(0, Math.floor((width - 1) / 2))) * 2);
           if (inner === 0) return [''];
-          const rows = settings.footer === 'compact' ? [] : [location];
-          if (visibleWidth(usageLine) + visibleWidth(modelLine) + 2 <= inner) {
-            rows.push(usageLine + ' '.repeat(inner - visibleWidth(usageLine) - visibleWidth(modelLine)) + modelLine);
-          } else {
-            // Keep the model visible instead of clipping it after usage stats.
-            rows.push(modelLine, usageLine);
-          }
-          if (statuses) rows.push(stripVTControlCharacters(statuses).replace(/[\r\n]/g, ' '));
-          return rows.flatMap(row => wrapTextWithAnsi(row, inner)).map(line => gutterLine(theme.fg('muted', line), width, settings.padding));
+          return layoutFooter(inner, {
+            location, shortLocation, model: modelLine, shortModel, context, usage: formatFooterUsage(stats),
+            statuses: stripVTControlCharacters(statuses).replace(/[\r\n]/g, ' '), compact: settings.footer === 'compact',
+          }).map(line => gutterLine(theme.fg('muted', line), width, settings.padding));
         },
       };
     });

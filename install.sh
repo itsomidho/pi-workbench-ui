@@ -3,12 +3,12 @@
 main() {
 set -euo pipefail
 
-version=v0.13.0
+version=v0.13.1
 destination="${HOME:?HOME must be set}/.pi-workbench-ui"
 register=true
 usage() {
   printf '%s\n' 'Usage: bash install.sh [--version vX.Y.Z] [--dir /absolute/path] [--no-register]' \
-    'Defaults: --version v0.13.0 --dir ~/.pi-workbench-ui' \
+    'Defaults: --version v0.13.1 --dir ~/.pi-workbench-ui' \
     'Requires Bash, curl, tar, Node.js 22.13+, GNU mv, and Pi for fresh registration.' \
     'Recognized older archive installs are backed up and updated. Git checkouts and symlinks are refused.'
 }
@@ -24,7 +24,7 @@ while [ "$#" -gt 0 ]; do
     *) fail "Unknown option: $1" ;;
   esac
 done
-[[ "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail 'Version must be a release tag such as v0.13.0'
+[[ "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail 'Version must be a release tag such as v0.13.1'
 # Normalize trailing slashes so dangling symlinks are detected too.
 while [[ "$destination" = */ ]]; do destination="${destination%/}"; done
 [[ "$destination" = /* ]] && [ "$destination" != / ] || fail 'Installation directory must be an absolute path other than /'
@@ -74,13 +74,14 @@ if (pkg.name !== 'pi-workbench-ui' || typeof pkg.version !== 'string' ||
 }
 const installed = pkg.version.split('.').map(BigInt);
 const target = version.split('.').map(BigInt);
-const [major, minor] = installed;
+const [major, minor, patch] = installed;
 for (const file of ['index.ts', 'settings.ts', 'ask.ts']) regular(file);
 if (major > 0n || minor >= 4n) regular('prompt-borders.ts');
 if (major > 0n || minor >= 7n) regular('token-usage.ts');
 if (major > 0n || minor >= 8n) { regular('task-usage.ts'); regular('task-dashboard.ts'); }
 if (major > 0n || minor >= 9n) { regular('prompt-suggestions.ts'); regular('activity-status.ts'); }
 if (major > 0n || minor >= 12n) regular('activity-pulse.ts');
+if (major > 0n || minor >= 14n || (minor === 13n && patch >= 1n)) regular('footer-layout.ts');
 if (major > 0n || minor >= 10n) {
   for (const file of ['working-tree.ts', 'changes-panel.ts', 'command-help.ts', 'modal-frame.ts']) regular(file);
 }
