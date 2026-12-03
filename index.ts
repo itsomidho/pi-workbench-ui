@@ -142,23 +142,46 @@ export function validPlan(value: unknown): value is Plan {
 }
 
 export function footerStats(entries: any[], branch: any[]) {
-  const totals = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cost: 0 };
-  const number = (value: unknown) => typeof value === 'number' && Number.isFinite(value) ? value : 0;
-  let cacheHit: number | undefined;
+  const fields = ['input', 'output', 'cacheRead', 'cacheWrite', 'cost'] as const;
+  type Field = typeof fields[number];
+  const totals: Record<Field, number | null> = { input: null, output: null, cacheRead: null, cacheWrite: null, cost: null };
+  const missing = new Set<Field>();
+  const valid = (value: unknown, cost = false): value is number => typeof value === 'number' && Number.isFinite(value) && value >= 0 && (cost || Number.isSafeInteger(value));
   for (const entry of entries) {
     const message = entry.type === 'message' ? entry.message : undefined;
     const usage = message && ['assistant', 'toolResult'].includes(message.role) ? message.usage :
       ['usage', 'compaction', 'branch_summary'].includes(entry.type) ? entry.usage : undefined;
-    if (!usage) continue;
-    for (const key of ['input', 'output', 'cacheRead', 'cacheWrite'] as const) totals[key] += number(usage[key]);
-    totals.cost += number(usage.cost?.total);
-    if (message?.role === 'assistant') {
-      const prompt = number(usage.input) + number(usage.cacheRead) + number(usage.cacheWrite);
-      cacheHit = prompt > 0 ? number(usage.cacheRead) / prompt * 100 : undefined;
+    // Ordinary tools don't independently incur model usage. An assistant without
+    // usage, however, must not silently turn an unknown bill into a free response.
+    if (!usage && message?.role !== 'assistant') continue;
+    for (const field of fields) {
+      const value = field === 'cost' ? usage?.cost?.total : usage?.[field];
+      if (!valid(value, field === 'cost')) { missing.add(field); continue; }
+      const sum = (totals[field] ?? 0) + value;
+      if (!valid(sum, field === 'cost')) { missing.add(field); continue; }
+      totals[field] = sum;
     }
   }
   const last = branch.findLast(entry => entry.type === 'message' && entry.message.role === 'assistant')?.message;
-  return { totals, cacheHit, last };
+  const usage = last?.usage;
+  const prompt = [usage?.input, usage?.cacheRead, usage?.cacheWrite];
+  const size = prompt.every(value => valid(value)) ? prompt.reduce((sum, value) => sum + value, 0) : undefined;
+  const cacheHit = size !== undefined && Number.isSafeInteger(size) && size > 0 ? usage.cacheRead / size * 100 : undefined;
+  const partial = Object.fromEntries(fields.map(field => [field, totals[field] !== null && missing.has(field)])) as Record<Field, boolean>;
+  return { totals, partial, cacheHit, last };
+}
+
+export function formatFooterUsage({ totals, partial, cacheHit }: ReturnType<typeof footerStats>): string {
+  const value = (key: keyof typeof totals, format: (n: number) => string = formatTokens) => {
+    const count = totals[key];
+    // Keep partial lower bounds exact; rounding up would overstate the bound.
+    return count === null ? '—' : partial[key] ? `≥${count}` : format(count);
+  };
+  return [`↑${value('input')}`, `↓${value('output')}`,
+    ...(totals.cacheRead !== 0 || partial.cacheRead ? [`R${value('cacheRead')}`] : []),
+    ...(totals.cacheWrite !== 0 || partial.cacheWrite ? [`W${value('cacheWrite')}`] : []),
+    ...(cacheHit !== undefined ? [`CH${cacheHit.toFixed(1)}%`] : []),
+    `$${value('cost', n => n.toFixed(3))}`].join(' ');
 }
 
 const formatTokens = (n: number) => n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}m` : n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n);
@@ -463,16 +486,9 @@ export default function (pi: ExtensionAPI) {
           const cwd = process.env.HOME && ctx.cwd.startsWith(process.env.HOME + '/') ? '~' + ctx.cwd.slice(process.env.HOME.length) : ctx.cwd;
           const sessionName = ctx.sessionManager.getSessionName();
           const location = clean(`${cwd}${branch ? ` (${branch})` : ''}${sessionName ? ` · ${sessionName}` : ''}`);
-          const { totals, cacheHit, last } = stats;
+          const { last } = stats;
           const window = usage?.contextWindow ?? ctx.model?.contextWindow;
-          const usageLine = [
-            `↑${formatTokens(totals.input)}`, `↓${formatTokens(totals.output)}`,
-            ...(totals.cacheRead ? [`R${formatTokens(totals.cacheRead)}`] : []),
-            ...(totals.cacheWrite ? [`W${formatTokens(totals.cacheWrite)}`] : []),
-            ...(cacheHit != null && (totals.cacheRead || totals.cacheWrite) ? [`CH${cacheHit.toFixed(1)}%`] : []),
-            `$${totals.cost.toFixed(3)}`,
-            `ctx ${usage?.percent != null ? usage.percent.toFixed(1) + '%' : '?'}${window ? '/' + formatTokens(window) : ''}`,
-          ].join(' ');
+          const usageLine = `${formatFooterUsage(stats)} ctx ${usage?.percent != null ? usage.percent.toFixed(1) + '%' : '?'}${window ? '/' + formatTokens(window) : ''}`;
           const selected = ctx.model ? `${ctx.model.provider ? ctx.model.provider + '/' : ''}${ctx.model.id}` : 'no model';
           const physical = last?.provider && last?.model && last.provider !== 'router' ? `${last.provider}/${last.model}` : undefined;
           const routed = ctx.model?.provider === 'router';

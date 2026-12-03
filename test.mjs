@@ -14,7 +14,7 @@ const jiti = createJiti(import.meta.url, { alias: {
   '@earendil-works/pi-tui': require.resolve('@earendil-works/pi-tui'),
   'typebox': require.resolve('typebox'),
 } });
-const { default: extension, frame, validPlan, gutterLine, footerStats, toolTitle, preview, TodoViewport } = await jiti.import('./index.ts');
+const { default: extension, frame, validPlan, gutterLine, footerStats, formatFooterUsage, toolTitle, preview, TodoViewport } = await jiti.import('./index.ts');
 const { visibleWidth, Text, CURSOR_MARKER } = await import(require.resolve('@earendil-works/pi-tui'));
 const events = {}, commands = {}, shortcuts = {}, entries = [], tools = [], notifications = [];
 let resolver, widget, footerFactory, editorFactory;
@@ -390,6 +390,33 @@ const summary = footerStats(history, [response]);
 assert.deepEqual(summary.totals, { input: 110, output: 28, cacheRead: 900, cacheWrite: 40, cost: 1 });
 assert.equal(summary.cacheHit, 90);
 assert.equal(footerStats(history, []).last, undefined);
+const assistantEntry = usage => ({ type: 'message', message: { role: 'assistant', usage } });
+const zeroUsage = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cost: { total: 0 } };
+const activeZero = assistantEntry({ ...zeroUsage, input: 100 });
+const offBranch = footerStats([activeZero, response], [activeZero]);
+assert.equal(offBranch.cacheHit, 0, 'cache hit must follow the active branch, not the latest saved message');
+assert.equal(offBranch.totals.input, 200, 'session totals still include all recorded branches');
+assert.equal(footerStats(history, []).cacheHit, undefined);
+const absent = assistantEntry(undefined);
+assert.equal(footerStats([response, absent], [response, absent]).cacheHit, undefined, 'never carry cache hit past an unknown latest turn');
+assert.equal(footerStats([assistantEntry({ input: 100, cacheRead: 900 })], [assistantEntry({ input: 100, cacheRead: 900 })]).cacheHit, undefined);
+assert.deepEqual(footerStats([absent], [absent]).totals, { input: null, output: null, cacheRead: null, cacheWrite: null, cost: null });
+assert.equal(formatFooterUsage(footerStats([absent], [absent])), '↑— ↓— R— W— $—');
+assert.equal(formatFooterUsage(footerStats([], [])), '↑— ↓— R— W— $—');
+assert.equal(formatFooterUsage(footerStats([assistantEntry(zeroUsage)], [])), '↑0 ↓0 $0.000');
+const incomplete = footerStats([response, absent], [absent]);
+assert.equal(incomplete.totals.input, 100);
+assert.ok(Object.values(incomplete.partial).every(Boolean));
+assert.match(formatFooterUsage(incomplete), /↑≥100 ↓≥20 R≥900 W≥0 \$≥0\.1/);
+assert.equal(formatFooterUsage(footerStats([assistantEntry({ ...zeroUsage, input: 1251, cost: { total: .0006 } }), absent], [])), '↑≥1251 ↓≥0 R≥0 W≥0 $≥0.0006');
+for (const invalid of [-1, NaN, Infinity, '100']) {
+  const invalidUsage = { input: invalid, output: invalid, cacheRead: invalid, cacheWrite: invalid, cost: { total: invalid } };
+  assert.equal(footerStats([assistantEntry(invalidUsage)], [assistantEntry(invalidUsage)]).cacheHit, undefined);
+  assert.equal(footerStats([assistantEntry(invalidUsage)], []).totals.cost, null);
+}
+assert.deepEqual(footerStats([{ type: 'message', message: { role: 'toolResult' } }, response], [response]).partial, { input: false, output: false, cacheRead: false, cacheWrite: false, cost: false });
+assert.equal(footerStats([response, assistantEntry({ ...zeroUsage, input: Number.MAX_SAFE_INTEGER })], []).totals.input, 100);
+console.log('PASS: active-branch cache hit, unknown/zero/partial footer usage, invalid fields and overflow');
 const integrationCtx = { ...ctx, model: { provider: 'router', id: 'auto', contextWindow: 500000 },
  getContextUsage: () => ({ percent: 23.6, contextWindow: 500000 }),
  sessionManager: { ...ctx.sessionManager, getEntries: () => history, getBranch: () => [response] } };
@@ -398,7 +425,7 @@ const integrated = footerFactory(tui, theme, { onBranchChange: () => () => {}, g
 const wide = integrated.render(240);
 assert.equal(wide.length, 3);
 assert.match(wide[0], /main.*UI session/);
-assert.match(wide[1], /↑110 ↓28 R900 W40 CH90.0% \$1.000 ctx 23.6%\/500.0k/);
+assert.match(wide[1], /↑≥110 ↓≥28 R≥900 W≥40 CH90.0% \$≥1 ctx 23.6%\/500.0k/);
 assert.match(wide[1], /router\/auto · high → test-provider\/actual-model · high/);
 assert.match(wide[2], /CPU: 25%.*custom status/);
 for (const width of [0, 1, 2, 3, 10, 40, 80]) {

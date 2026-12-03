@@ -65,7 +65,9 @@ export async function readWorkingTree(cwd: string, signal?: AbortSignal): Promis
 function previewText(output: Buffer, truncated: boolean, format?: (rows: string[]) => string[]) {
   const rows = output.toString('utf8').replace(/\r\n/g, '\n').replace(/\n$/, '').split('\n');
   const body = rows.slice(0, previewRows).map(terminalText);
-  const shown = format ? format(body) : body;
+  // Formatters may retain the body for cached syntax highlighting. Generated
+  // notices belong to the rendered preview, never to that source-code array.
+  const shown = [...(format ? format(body) : body)];
   if (truncated || rows.length > previewRows) shown.push('… preview truncated (64 KiB / 400 lines per section)');
   return shown;
 }

@@ -69,7 +69,8 @@ try {
   await openChangesPanel({ mode: 'rpc', ui: { notify: () => notifications++ } });
   assert.equal(notifications, 1);
   const tui = { terminal: { rows: 24, columns: 80 }, requestRender() {} };
-  const theme = { fg: (_color, text) => text };
+  const painted = [];
+  const theme = { fg: (color, text) => { painted.push({ color, text }); return text; } };
   const keys = { matches: (text, action) => text === action };
   let closed = 0;
   const panel = new ChangesPanel({ ...tree, changes: [entry('mixed.txt'), entry('--new[1].txt')] }, tui, theme, keys, () => closed++);
@@ -92,6 +93,14 @@ try {
   file('syntax.ts', '/* multiline comment\nstill a comment */\n' + code + '\n' + 'const long = "' + '界'.repeat(80) + '";\n');
   file('plain.unknown-language', '+not a diff\n@@ not a hunk\n');
   file('truncated.ts', 'export const x = 1;\n'.repeat(600));
+  let codeBody;
+  const truncatedRows = await readChangePreview(repo, { path: 'truncated.ts', untracked: true }, undefined, rows => { codeBody = rows; return rows; });
+  assert.equal(codeBody.length, 400);
+  assert.ok(codeBody.every(row => row === 'export const x = 1;'));
+  assert.match(truncatedRows.at(-1), /preview truncated/);
+  assert.doesNotMatch(codeBody.at(-1), /preview truncated/);
+  const formattedRows = await readChangePreview(repo, { path: 'truncated.ts', untracked: true }, undefined, rows => Object.freeze(rows));
+  assert.match(formattedRows.at(-1), /preview truncated/);
   const updated = await readWorkingTree(repo);
   const getPanel = async (path, ready) => {
     tui.terminal.rows = 40;
@@ -119,7 +128,10 @@ try {
   assert.doesNotMatch(binary.render(100).join('\n'), /\x1b/); binary.dispose();
   const truncated = await getPanel('truncated.ts', 'export const');
   truncated.handleInput('\x1b[F');
-  assert.match(stripVTControlCharacters(truncated.render(100).join('\n')), /preview truncated/); truncated.dispose();
+  painted.length = 0;
+  assert.match(stripVTControlCharacters(truncated.render(100).join('\n')), /preview truncated/);
+  assert.ok(painted.some(({ color, text }) => color === 'warning' && text.includes('preview truncated')), 'generated notice must get warning styling, not language syntax colors');
+  truncated.dispose();
   assert.deepEqual(readFileSync(join(repo, '.git/index')), index);
   console.log('PASS: native TypeScript colors, multiline tokens, plain/binary fallback, notice isolation and horizontal panning');
   console.log('PASS: real Git status/diffs, rename and literal paths, bounded safe previews, no index writes or external diff, overlay widths and navigation');
