@@ -8,7 +8,7 @@ const { SessionManager } = await import(resolvePiRoot() + '/dist/index.js');
 const sm = SessionManager.create(process.cwd(), process.env.FIXTURE_DIR);
 sm.appendMessage({ role: 'user', content: [{ type: 'text', text: 'Older saved prompt' }], timestamp: Date.now() });
 sm.appendMessage({ role: 'user', content: [{ type: 'text', text: 'Newest saved prompt' }], timestamp: Date.now() });
-sm.appendCustomEntry('workbench-plan', { title: 'Scroll fixture', items: Array.from({ length: 9 }, (_, i) => ({ text: 'Task ' + (i + 1), status: i < 6 ? 'completed' : 'pending' })) });
+sm.appendCustomEntry('workbench-plan', { title: 'Scroll fixture', workflow: 'demo-workflow', items: Array.from({ length: 9 }, (_, i) => ({ text: 'Task ' + (i + 1), status: i < 6 ? 'completed' : 'pending', ...(i === 6 ? { role: 'qa' } : {}) })) });
 console.log(sm.getSessionFile());
 '''
     session = subprocess.check_output(['node', '--input-type=module', '-e', create], cwd=root, env=dict(os.environ, FIXTURE_DIR=directory), text=True).strip()
@@ -16,7 +16,7 @@ console.log(sm.getSessionFile());
     def resize(columns):
         fcntl.ioctl(master, termios.TIOCSWINSZ, struct.pack('HHHH', 30, columns, 0, 0))
     resize(100)
-    process = subprocess.Popen(['pi', '--session', session, '--no-extensions', '--no-mcp', '--no-skills', '--no-prompt-templates', '--no-context-files', '-e', str(root / 'index.ts')], stdin=slave, stdout=slave, stderr=slave, env=dict(os.environ, TERM='xterm-256color', PI_WORKBENCH_UI_CONFIG=directory + '/ui.json'))
+    process = subprocess.Popen(['pi', '--session', session, '--no-extensions', '--no-mcp', '--no-skills', '--no-prompt-templates', '--no-context-files', '-e', str(root / 'index.ts')], stdin=slave, stdout=slave, stderr=slave, env=dict(os.environ, TERM='xterm-256color', PI_WORKBENCH_UI_CONFIG=directory + '/ui.json', PI_CODING_AGENT_DIR=directory + '/agent'))
     os.close(slave)
     def drain(seconds):
         output = bytearray(); until = time.monotonic() + seconds
@@ -30,8 +30,11 @@ console.log(sm.getSessionFile());
     try:
         text = drain(4)
         assert '5–8 of 9' in text and 'following' in text, text[-5000:]
+        assert 'Workflow/skill: demo-workflow' in text and 'Task 7 · Assigned: qa' in text, text[-5000:]
+        assert 'CPU:' in text and 'RAM:' in text and 'quota: unavailable' in text, text[-5000:]
         os.write(master, b'/reload\r'); text = drain(1.5)
-        assert 'Reloaded keybindings' in text, text[-5000:]
+        assert 'Reloaded keybindings' in text and 'Task 7 · Assigned: qa' in text, text[-5000:]
+        assert 'RAM:' in text and 'quota: unavailable' in text, text[-5000:]
         os.write(master, b'\x1b[A'); text = drain(.6)
         assert 'Newest saved prompt' in text, text[-5000:]
         os.write(master, b'\x1b[A'); text = drain(.6)
@@ -52,9 +55,9 @@ console.log(sm.getSessionFile());
         os.write(master, b'\x1bj'); text = drain(.7)
         assert '5–8 of 9' in text, text[-5000:]
         resize(40); process.send_signal(signal.SIGWINCH); text = drain(.7)
-        assert 'draft 日本語' in text and '5–8 of 9' in text, text[-5000:]
+        assert 'draft 日本語' in text and '5–8 of 9' in text and 'Task 7 · Assigned: qa' in text, text[-5000:]
         assert process.poll() is None and 'TypeError:' not in text
-        print('PASS: real Pi next-pending TODO auto-follow without an active task, history after reload, Alt+K/J scrolling with a draft, follow command, draft typing and 40-column resize')
+        print('PASS: real Pi built-in metrics without companion after reload; TODO assignments, resize, auto-follow, history, scroll and draft isolation')
     finally:
         process.terminate()
         try: process.wait(timeout=5)

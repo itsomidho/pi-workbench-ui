@@ -72,6 +72,7 @@ Status is limited to 1 MiB and 1,000 listed paths. Each preview section is limit
 - `activity-status.ts`, `activity-status-test.mjs`, `activity-status-terminal-test.py`: native working labels, optional reply character counting, parallel/nested tool state and a real Pi loopback-provider cancellation test.
 - `task-usage.ts`, `task-dashboard.ts`, task usage/dashboard unit and RPC/PTY tests: branch-scoped accounting, run-ledger provenance, private export and interactive snapshot dashboard.
 - `todo-terminal-test.py`: real four-item viewport scrolling and editor isolation.
+- `usage-status.ts`, `usage-status-test.mjs`: built-in system metrics, supported Codex quota fetching, router physical-provider resolution, bounded auth/network waits and reload/model/shutdown cleanup. Network tests use fake credentials and responses; PTY fixtures use isolated agent directories. No live account quota endpoint was verified.
 - `token-usage.ts`, `token-usage-test.mjs`, `token-usage-terminal-test.py`: usage provenance index, parallel/restoration/render tests, and a real Pi on-disk resume fixture without model requests.
 - `prompt-borders.ts`, `prompt-borders-test.mjs`: message decoration, native rendering and lifecycle regressions.
 - `test.mjs`: regression and performance suite.

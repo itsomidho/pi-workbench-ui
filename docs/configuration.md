@@ -11,6 +11,7 @@ Run `/ui settings` to inspect active settings and their file path. Settings chan
 | verticalPadding | 1 | Integer 0–3 |
 | todos | true | true / false |
 | tokenUsage | true | Show shared-turn/tool-model labels and latest-turn footer status |
+| usageStatus | true | Built-in CPU/RAM, load, session age and supported provider quotas; false stops collection and quota requests |
 | activityStatus | true | Use event-driven labels in Pi’s native working indicator |
 | activityChars | false | Add a live streamed reply character count to the working label; requires `activityStatus` |
 | promptSuggestions | false | Inline completion from session history as you type, plus an optional model-written placeholder in the empty editor; Right Arrow accepts, Enter sends; Tab remains native autocomplete |

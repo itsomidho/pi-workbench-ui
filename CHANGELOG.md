@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.14.0
+
+- Add built-in CPU/RAM, load, session age and supported Codex quota status; no separate usage-status installation is needed.
+- Resolve routed quotas from the latest recorded physical provider, with HTTPS-only requests, bounded waits and reload/model/shutdown cleanup.
+- Show unsupported, failed and expired quotas as unavailable while keeping system metrics visible; add the `usageStatus` setting.
+- Add optional shared workflow/skill and per-item assigned-role labels to TODOs, preserving legacy plans and prioritizing task text at narrow widths.
+- Extend unit, installer and real Pi reload/terminal coverage; isolate test credentials from saved accounts.
+- Update archive installer defaults and installation examples to v0.14.0, validating the built-in collector before replacing an installation.
+
 ## 0.13.1
 
 - Keep model and context visible in narrow footers, show only whole usage fields that fit, and reuse bottom frame spacing for wrapped usage labels.

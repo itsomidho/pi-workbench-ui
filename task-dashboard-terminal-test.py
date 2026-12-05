@@ -16,7 +16,7 @@ console.log(sm.getSessionFile());
     def resize(columns, rows=40):
         fcntl.ioctl(master, termios.TIOCSWINSZ, struct.pack('HHHH', rows, columns, 0, 0))
     resize(100)
-    process = subprocess.Popen(['pi', '--session', session, '--no-extensions', '--no-mcp', '--no-skills', '--no-prompt-templates', '--no-context-files', '-e', str(root / 'index.ts')], stdin=slave, stdout=slave, stderr=slave, env=dict(os.environ, TERM='xterm-256color', PI_WORKBENCH_UI_CONFIG=directory + '/ui.json', XDG_STATE_HOME=directory + '/state'))
+    process = subprocess.Popen(['pi', '--session', session, '--no-extensions', '--no-mcp', '--no-skills', '--no-prompt-templates', '--no-context-files', '-e', str(root / 'index.ts')], stdin=slave, stdout=slave, stderr=slave, env=dict(os.environ, TERM='xterm-256color', PI_WORKBENCH_UI_CONFIG=directory + '/ui.json', PI_CODING_AGENT_DIR=directory + '/agent', XDG_STATE_HOME=directory + '/state'))
     os.close(slave)
     def drain(seconds):
         output = bytearray(); until = time.monotonic() + seconds

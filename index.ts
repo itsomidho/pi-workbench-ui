@@ -13,9 +13,18 @@ import { openChangesPanel } from './changes-panel.ts';
 import { openCommandHelp, uiCommandCompletions } from './command-help.ts';
 import { ActivityPulse } from './activity-pulse.ts';
 import { layoutFooter } from './footer-layout.ts';
+import { registerUsageStatus } from './usage-status.ts';
 
-type Item = { text: string; status: 'pending' | 'in_progress' | 'completed' };
-type Plan = { title: string; items: Item[] };
+type Item = { text: string; status: 'pending' | 'in_progress' | 'completed'; role?: string };
+type Plan = { title: string; items: Item[]; workflow?: string };
+const assignmentLabelPattern = '^[A-Za-z0-9][A-Za-z0-9._/-]*$';
+const assignmentLabelMaxLength = 48;
+const assignmentLabelRegex = new RegExp(assignmentLabelPattern);
+const validAssignmentLabel = (label: unknown) => label === undefined ||
+  (typeof label === 'string' && label.length <= assignmentLabelMaxLength && assignmentLabelRegex.test(label));
+const optionalAssignmentLabel = (description: string) => Type.Optional(Type.String({
+  minLength: 1, maxLength: assignmentLabelMaxLength, pattern: assignmentLabelPattern, description,
+}));
 const empty = (): Plan => ({ title: 'Tasks', items: [] });
 const clean = (s: string) => s.replace(/[\x00-\x1f\x7f-\x9f]/g, ' ');
 // Presentation-only state: scrolling never changes the durable TODO plan.
@@ -43,8 +52,10 @@ export class TodoViewport {
 // Reset all SGR attributes before painting padding or another component.
 const closeStyles = (text: string) => text.includes('\x1b[') ? text + '\x1b[0m' : text;
 
+const gutterPadding = (width: number, padding: number) => Math.min(padding, Math.max(0, Math.floor((width - 1) / 2)));
+
 export function gutterLine(line: string, width: number, padding = 1): string {
-  const pad = Math.min(padding, Math.max(0, Math.floor((width - 1) / 2)));
+  const pad = gutterPadding(width, padding);
   const inner = Math.max(0, width - pad * 2);
   const text = truncateToWidth(line, inner);
   return ' '.repeat(pad) + closeStyles(text) + ' '.repeat(Math.max(0, inner - visibleWidth(text)) + pad);
@@ -57,7 +68,7 @@ function gutter(child: Component, padding = 1): Component {
   return {
     invalidate() { child.invalidate(); },
     render(width) {
-      const pad = Math.min(padding, Math.max(0, Math.floor((width - 1) / 2)));
+      const pad = gutterPadding(width, padding);
       const lines = child.render(Math.max(0, width - pad * 2));
       if (lines === previous && width === cachedWidth) return cached;
       previous = lines; cachedWidth = width;
@@ -140,8 +151,9 @@ export function preview(child: Component, limit: number, expanded: boolean, rawT
 export function validPlan(value: unknown): value is Plan {
   if (!value || typeof value !== 'object') return false;
   const p = value as Plan;
-  return typeof p.title === 'string' && p.title.length <= 120 && Array.isArray(p.items) && p.items.length <= 50 &&
-    p.items.every(i => i && typeof i.text === 'string' && i.text.length > 0 && i.text.length <= 500 && ['pending', 'in_progress', 'completed'].includes(i.status)) &&
+  return typeof p.title === 'string' && p.title.length <= 120 && validAssignmentLabel(p.workflow) &&
+    Array.isArray(p.items) && p.items.length <= 50 && p.items.every(i => i && typeof i.text === 'string' &&
+      i.text.length > 0 && i.text.length <= 500 && ['pending', 'in_progress', 'completed'].includes(i.status) && validAssignmentLabel(i.role)) &&
     p.items.filter(i => i.status === 'in_progress').length <= 1;
 }
 
@@ -197,6 +209,7 @@ export default function (pi: ExtensionAPI) {
   registerAsk(pi, () => settings.enabled, () => settings.padding);
   registerPromptBorders(pi, () => settings);
   registerTaskUsage(pi, () => settings.enabled);
+  registerUsageStatus(pi, () => settings.enabled && settings.usageStatus);
   let editorUI: TUI | undefined;
   const suggestions = registerPromptSuggestions(pi, () => settings.enabled && settings.promptSuggestions && !!editorUI, () => editorUI?.requestRender());
   const promptHistory = new PromptHistory();
@@ -275,6 +288,8 @@ export default function (pi: ExtensionAPI) {
   let plan = empty();
   let visible = true;
   const todoViewport = new TodoViewport();
+  const workflowLabel = () => plan.items.length && plan.workflow ? `Workflow/skill: ${plan.workflow}` : '';
+  const roleLabel = (item: Item) => item.role ? ` · Assigned: ${item.role}` : '';
   const refresh = (ctx: ExtensionContext) => {
     if (ctx.mode !== 'tui') return;
     ctx.ui.setWidget('todos', settings.enabled && settings.todos && visible ? (_tui, theme) => ({
@@ -283,9 +298,19 @@ export default function (pi: ExtensionAPI) {
         const done = plan.items.filter(i => i.status === 'completed').length;
         const start = todoViewport.start(plan.items);
         const shown = plan.items.slice(start, start + todoViewport.size);
+        const rowWidth = width - 2 * gutterPadding(width, settings.padding);
+        const workflow = workflowLabel();
         return ['', theme.fg('accent', `TODO · ${clean(plan.title)} · ${done}/${plan.items.length}`),
-          ...(shown.length ? shown.map(i => theme.fg(i.status === 'in_progress' ? pulse.color('accent', 'warning') : i.status === 'completed' ? 'success' : 'dim',
-            `  ${i.status === 'completed' ? '✓' : i.status === 'in_progress' ? '▸' : '□'}  ${clean(i.text)}`)) : [theme.fg('dim', '  No tasks yet · use /think to discuss and plan your task')]),
+          ...(workflow ? [theme.fg('dim', `  ${workflow}`)] : []),
+          ...(shown.length ? shown.map(i => {
+            const row = `  ${i.status === 'completed' ? '✓' : i.status === 'in_progress' ? '▸' : '□'}  ${clean(i.text)}`;
+            const role = roleLabel(i);
+            const textWidth = rowWidth - visibleWidth(role);
+            // Avoid trading away most of a task title for its assignment at narrow widths.
+            const showRole = role && textWidth >= Math.min(20, visibleWidth(row));
+            const color = i.status === 'in_progress' ? pulse.color('accent', 'warning') : i.status === 'completed' ? 'success' : 'dim';
+            return theme.fg(color, showRole ? truncateToWidth(row, textWidth) + role : row);
+          }) : [theme.fg('dim', '  No tasks yet · use /think to discuss and plan your task')]),
           ...(plan.items.length > todoViewport.size ? [theme.fg('dim', `  ${start + 1}–${start + shown.length} of ${plan.items.length} · Alt+K ↑ / Alt+J ↓ · ${todoViewport.following ? 'following' : '/todos follow'}`)] : []),
           '',
         ].map(line => gutterLine(line, width, settings.padding));
@@ -323,12 +348,23 @@ export default function (pi: ExtensionAPI) {
     name: 'todo_plan', label: 'TODO',
     description: 'Replace the session TODO plan. Send the complete list, keeping completed steps. At most one step may be in_progress.',
     promptSnippet: 'Maintain the visible session TODO panel',
-    promptGuidelines: ['Use todo_plan for multi-step implementation work after approval, and update it as each step starts or completes. Do not mark unchecked work completed.'],
+    promptGuidelines: [
+      'Use todo_plan for multi-step implementation work after approval, and update it as each step starts or completes. Do not mark unchecked work completed.',
+      'Include the shared workflow or skill and per-step assigned roles when explicitly known. Keep those labels in subsequent full-plan updates; omit unknown labels. These are assignments, not evidence that an agent ran.',
+    ],
     executionMode: 'sequential',
-    parameters: Type.Object({ title: Type.String({ maxLength: 120 }), items: Type.Array(Type.Object({ text: Type.String({ minLength: 1, maxLength: 500 }), status: Type.Union([Type.Literal('pending'), Type.Literal('in_progress'), Type.Literal('completed')]) }), { maxItems: 50 }) }),
+    parameters: Type.Object({
+      title: Type.String({ maxLength: 120 }),
+      workflow: optionalAssignmentLabel('Shared workflow or skill identifier, if explicitly known (e.g. wordpress-development).'),
+      items: Type.Array(Type.Object({
+        text: Type.String({ minLength: 1, maxLength: 500 }),
+        status: Type.Union([Type.Literal('pending'), Type.Literal('in_progress'), Type.Literal('completed')]),
+        role: optionalAssignmentLabel('Assigned role identifier, if explicitly known (e.g. qa). Not a verified agent identity.'),
+      }), { maxItems: 50 }),
+    }),
     async execute(_id, params, signal, _update, ctx) {
       if (signal?.aborted) throw new Error('Cancelled');
-      if (!validPlan(params)) throw new Error('Invalid plan: at most one active step is allowed');
+      if (!validPlan(params)) throw new Error('Invalid plan: check item text, statuses (at most one active step), and assignment labels');
       if (plan.title !== params.title || !params.items.length) todoViewport.reset();
       plan = structuredClone(params);
       // Custom entries also persist when invoked from codemode (nested tool
@@ -355,7 +391,10 @@ export default function (pi: ExtensionAPI) {
     handler: async (args, ctx) => {
       const action = args.trim();
       if (action === 'all') {
-        ctx.ui.notify(plan.items.map(i => `[${i.status}] ${i.text}`).join('\n') || 'No tasks', 'info');
+        const lines = plan.items.map(i => `[${i.status}] ${i.text}${roleLabel(i)}`);
+        const workflow = workflowLabel();
+        if (workflow) lines.unshift(workflow);
+        ctx.ui.notify(lines.join('\n') || 'No tasks', 'info');
       } else if (['up', 'down', 'follow'].includes(action)) {
         visible = true;
         if (action === 'follow') { todoViewport.reset(); refresh(ctx); }
@@ -499,8 +538,10 @@ export default function (pi: ExtensionAPI) {
           const routed = ctx.model?.provider === 'router';
           const modelLine = clean(`${selected} · ${pi.getThinkingLevel()}${routed ? ` → ${physical ?? 'unknown'}${physical && last.thinkingLevel ? ` · ${last.thinkingLevel}` : ''}` : physical && physical !== selected ? ` · last: ${physical}` : ''}`);
           const shortModel = clean(routed ? `router → ${physical ? last.model : 'unknown'}` : `${ctx.model?.id ?? 'no model'} · ${pi.getThinkingLevel()}`);
-          // Preserve ALL setStatus entries, including pi-usage-status and router.
-          const statuses = [...data.getExtensionStatuses().entries()].map(([key, value]) => {
+          // The built-in collector owns system/quota metrics. Retain the legacy
+          // companion only when built-in metrics are disabled, avoiding duplicate rows.
+          const statuses = [...data.getExtensionStatuses().entries()].filter(([key]) =>
+            key !== 'usage-limits' || !settings.usageStatus).map(([key, value]) => {
             if (key !== 'usage-limits') return value;
             // This extension right-aligns its duplicate phase using NBSPs
             // against the full terminal width. Our gutter reduces that width.

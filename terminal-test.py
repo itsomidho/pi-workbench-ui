@@ -7,7 +7,7 @@ with tempfile.TemporaryDirectory(prefix='workbench-ui-pty-') as directory:
     resize(24, 80)
     pathlib.Path(directory, 'workbench-autocomplete-fixture.txt').write_text('Fixture')
     pathlib.Path(directory, 'ui.json').write_text('{"promptSuggestions":true}')
-    process = subprocess.Popen(['pi', '--no-session', '--no-extensions', '--no-mcp', '--no-skills', '--no-prompt-templates', '--no-context-files', '-e', str(pathlib.Path(__file__).resolve().with_name('index.ts'))], cwd=directory, stdin=slave, stdout=slave, stderr=slave, env=dict(os.environ, TERM='xterm-256color', PI_WORKBENCH_UI_CONFIG=directory + '/ui.json'))
+    process = subprocess.Popen(['pi', '--no-session', '--no-extensions', '--no-mcp', '--no-skills', '--no-prompt-templates', '--no-context-files', '-e', str(pathlib.Path(__file__).resolve().with_name('index.ts'))], cwd=directory, stdin=slave, stdout=slave, stderr=slave, env=dict(os.environ, TERM='xterm-256color', PI_WORKBENCH_UI_CONFIG=directory + '/ui.json', PI_CODING_AGENT_DIR=directory + '/agent'))
     os.close(slave)
     output = bytearray()
     def drain(seconds):

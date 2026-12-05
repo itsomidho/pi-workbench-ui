@@ -2,7 +2,7 @@
 
 A configurable terminal interface for [Pi](https://github.com/earendil-works/pi): a session TODO panel, framed tool output, and an integrated model/usage footer.
 
-This is a standalone Pi extension, not a Pi fork. [Pi Workbench](https://github.com/itsomidho/pi-workbench) and [pi-usage-status](https://github.com/itsomidho/pi-usage-status) are optional companions.
+This is a standalone Pi extension, not a Pi fork. [Pi Workbench](https://github.com/itsomidho/pi-workbench) is optional. System and quota usage status is built in; no separate usage-status package is needed.
 
 ## Features
 
@@ -32,7 +32,7 @@ Extensions execute with your user permissions. Review code before installation.
 curl -fsSL https://raw.githubusercontent.com/itsomidho/pi-workbench-ui/main/install.sh | bash
 ```
 
-This downloads the tagged **v0.13.1** archive into `~/.pi-workbench-ui` and registers the local directory with Pi. It requires Bash, curl, tar, Node.js 22.13+, GNU mv, and an installed `pi` command. On repeat runs it safely updates recognized older archive installs and backs up the previous copy; it refuses Git checkouts, symlinks, unrelated directories, and downgrades. Review remote scripts before running them; see [Installation and updates](docs/installation.md) for download-first instructions, options and archive updates.
+This downloads the tagged **v0.14.0** archive into `~/.pi-workbench-ui` and registers the local directory with Pi. It requires Bash, curl, tar, Node.js 22.13+, GNU mv, and an installed `pi` command. On repeat runs it safely updates recognized older archive installs and backs up the previous copy; it refuses Git checkouts, symlinks, unrelated directories, and downgrades. Review remote scripts before running them; see [Installation and updates](docs/installation.md) for download-first instructions, options and archive updates.
 
 Alternatively, let Pi manage a Git package:
 
@@ -85,6 +85,8 @@ For multi-step work, ask Pi to maintain the task panel. The `todo_plan` tool rep
 
 The panel shows at most four items. It automatically follows the active task, or the next pending task when none is active, and advances as tasks finish. When all tasks are complete, the final four items stay visible until the normal next-prompt reset. Longer plans show a range such as `2–5 of 9`. Scroll one item with **Alt+K** (up) / **Alt+J** (down), or use `/todos up` and `/todos down` if your terminal intercepts these shortcuts. Manual scrolling pauses auto-follow until `/todos follow`; ordinary arrow keys remain editor/history keys. Status updates preserve the browsed position, while a new plan title, session reload or branch navigation restores auto-follow. `/todos all` still shows the full list.
 
+When explicitly known, `todo_plan` can include a shared `workflow` identifier (the workflow or skill name) and a `role` identifier on any item. The panel displays these as **Workflow/skill: …** and **Assigned: …**. For example, a `wordpress-development` plan can assign `developer` to an implementation item and `qa` to a verification item. These are declared assignments, not evidence that a skill was used or a separate agent ran. Omit unknown labels and keep known labels when sending status updates. Identifiers are at most 48 characters: start with an ASCII letter or digit, then use letters, digits, `.`, `_`, `/`, or `-`. Narrow terminals prioritize the item text; `/todos all` shows the full labels.
+
 The empty-panel hint suggests `/think`, which is provided by Pi Workbench—not this package. Without Workbench, ask Pi directly to create a plan.
 
 The `ui_title` tool gives the next call of a named tool an explicit task description. Shell commands can also begin with a descriptive `# comment`. Titles do not borrow unrelated TODO text.
@@ -114,6 +116,16 @@ In an empty editor, the AI can still offer one suggested follow-up as part of it
 Ask Pi to clarify a decision using `ask_user`. It opens a framed question with optional context, 1–12 choices and an **Other** typed answer. Use arrows to choose, Enter to submit and Escape (or Ctrl+C) to cancel. Empty typed answers are not submitted.
 
 Results contain `status: answered`, the selected text and zero-based index (or `custom: true` for typed answers). Cancellation returns `status: cancelled` and `answer: null`; it must never count as approval. The tool performs no action beyond collecting an answer. Non-TUI modes and disabled custom UI return `unavailable` with no answer. Pi reports a question-blocked state while waiting. Keep questions and context concise: long text is bounded on screen.
+
+## Built-in system and quota status
+
+The footer shows system CPU usage, used/total RAM, load average, session age, and supported provider quota windows. Metrics update every five seconds; CPU needs two samples. RAM uses binary units despite the compact GB label, and session age includes time while closed.
+
+Codex-compatible (`openai-codex-responses`) providers are queried at their Pi-resolved endpoint's `/wham/usage` path at most once per minute. Resolved credentials stay in memory, HTTPS is required, redirects are rejected, and requests/auth waiting are bounded to eight seconds. No model-generation request is made. Custom Codex proxies must implement that quota endpoint; generic chat providers are not queried. Under `router/auto`, quotas refer to the latest recorded physical response provider, not the virtual router. Until a physical response is known, quotas are unavailable.
+
+Unsupported providers, failed requests, and quota data older than 68 seconds show `quota: unavailable`; system metrics remain visible. Missing quota windows are not invented. Full metric text wraps in the footer rather than being clipped to a standalone status line. The built-in collector does not duplicate the working indicator.
+
+Use `/ui set usageStatus false` to disable collection and its network requests. If the legacy `pi-usage-status` package is also loaded, its row is suppressed while the built-in collector is enabled; disable/remove the legacy package to avoid duplicate polling. Reload/model changes discard stale requests, and shutdown clears the timer.
 
 ## Per-turn token usage
 

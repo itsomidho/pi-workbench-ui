@@ -63,6 +63,46 @@ await commands['todos'].handler('', ctx);
 assert.equal(widget, undefined);
 await commands['todos'].handler('', ctx);
 assert.ok(widget);
+// Assignment labels are opt-in, durable, and never presented as execution evidence.
+assert.doesNotMatch(widget(tui, theme).render(80).join('\n'), /Workflow\/skill|Assigned:/);
+const assigned = { title: 'Workflow plan', workflow: 'example-development', items: [
+ { text: 'Save brief', status: 'completed' },
+ { text: 'Update 日本語 header with a deliberately long task title', status: 'in_progress', role: 'developer' },
+ { text: 'Verify header', status: 'pending', role: 'qa' },
+] };
+for (const label of ['', ' ', '\x1b[31mqa', 'qa\n', '.hidden', 'x'.repeat(49), null, 2]) {
+ assert.equal(validPlan({ ...assigned, workflow: label }), false);
+ assert.equal(validPlan({ ...assigned, items: [{ ...assigned.items[0], role: label }] }), false);
+}
+const beforeInvalidLabel = entries.length;
+await assert.rejects(tools[0].execute('bad-label', { ...assigned, workflow: 'bad label' }, undefined, undefined, ctx), /Invalid plan/);
+assert.equal(entries.length, beforeInvalidLabel);
+const assignedResult = await tools[0].execute('assigned', assigned, undefined, undefined, ctx);
+assert.deepEqual(assignedResult.details, assigned);
+assert.deepEqual(entries.at(-1).data, assigned);
+for (const restore of [events.session_start, events.session_tree]) {
+ await restore({}, ctx);
+ const view = widget(tui, theme).render(80);
+ assert.match(view[2], /Workflow\/skill: example-development/);
+ assert.doesNotMatch(view[3], /Assigned:/);
+ assert.match(view[4], /▸  Update 日本語.*Assigned: developer/);
+ assert.match(view[5], /□  Verify header.*Assigned: qa/);
+}
+await commands.todos.handler('all', ctx);
+assert.match(notifications.at(-1), /^Workflow\/skill: example-development\n/);
+assert.match(notifications.at(-1), /\[in_progress\] Update 日本語 header with a deliberately long task title · Assigned: developer/);
+const narrowAssigned = widget(tui, theme).render(40);
+assert.match(narrowAssigned[4], /▸  Update 日本語/);
+assert.doesNotMatch(narrowAssigned[4], /Assigned:/);
+assert.match(narrowAssigned[5], /Verify header.*Assigned: qa/);
+for (const width of [0, 1, 2, 20, 40, 50, 80]) {
+ for (const line of widget(tui, theme).render(width)) assert.ok(visibleWidth(line) <= width);
+}
+const legacyBranch = { ...ctx, sessionManager: { ...ctx.sessionManager, getBranch: () => [{ type: 'custom', customType: 'omp-plan', data: completed }] } };
+await events.session_tree({}, legacyBranch);
+assert.match(widget(tui, theme).render(80).join('\n'), /✓  日本語/);
+assert.doesNotMatch(widget(tui, theme).render(80).join('\n'), /Workflow\/skill|Assigned:/);
+console.log('PASS: optional TODO assignments, validation, full list, restore, legacy branches and narrow rendering');
 // Long plans keep the active task visible and expose hidden items.
 const long = { title: 'Long plan', items: Array.from({ length: 15 }, (_, i) => ({ text: `Step ${i}`, status: i === 12 ? 'in_progress' : 'pending' })) };
 await tools[0].execute('long', long, undefined, undefined, ctx);
@@ -173,7 +213,7 @@ assert.match(mutedLines.join(''), /quota 50%/);
 mutedFooter.dispose();
 const singleIndicatorFooter = footerFactory(tui, theme, {
  onBranchChange: () => () => {}, getGitBranch: () => 'main',
- getExtensionStatuses: () => new Map([['usage-limits', 'CPU: 20%' + '\u00a0'.repeat(200) + 'Thinking']]),
+ getExtensionStatuses: () => new Map([['workbench-system-usage', 'CPU: 20%']]),
 });
 assert.match(singleIndicatorFooter.render(80).join('\n'), /CPU: 20%/);
 assert.ok(!singleIndicatorFooter.render(80).join('\n').includes('Thinking'));
@@ -422,13 +462,14 @@ const integrationCtx = { ...ctx, model: { provider: 'router', id: 'auto', contex
  getContextUsage: () => ({ percent: 23.6, contextWindow: 500000 }),
  sessionManager: { ...ctx.sessionManager, getEntries: () => history, getBranch: () => [response] } };
 await events.session_start({}, integrationCtx);
-const integrated = footerFactory(tui, theme, { onBranchChange: () => () => {}, getGitBranch: () => 'main', getExtensionStatuses: () => new Map([['usage-limits', 'CPU: 25% · RAM: 8GB'], ['other', 'custom status']]) });
+const integrated = footerFactory(tui, theme, { onBranchChange: () => () => {}, getGitBranch: () => 'main', getExtensionStatuses: () => new Map([['workbench-system-usage', 'CPU: 25% · RAM: 8GB'], ['usage-limits', 'CPU: duplicate'], ['other', 'custom status']]) });
 const wide = integrated.render(240);
 assert.equal(wide.length, 3);
 assert.match(wide[0], /main.*UI session/);
 assert.match(wide[1], /↑≥110 ↓≥28 R≥900 W≥40 CH90.0% \$≥1 ctx 23.6%\/500.0k/);
 assert.match(wide[1], /router\/auto · high → test-provider\/actual-model · high/);
 assert.match(wide[2], /CPU: 25%.*custom status/);
+assert.doesNotMatch(wide.join('\n'), /CPU: duplicate/);
 for (const width of [0, 1, 2, 3, 10, 40, 80]) {
  const lines = integrated.render(width);
  for (const line of lines) assert.ok(visibleWidth(line) <= width, `footer overflow ${width}`);
