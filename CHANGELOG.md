@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.15.1
+
+- Make `/todos peek` show the complete plan when it fits, with a scrollbar for longer plans.
+- Give the peek panel an opaque theme-derived background and preserve passive prompt focus.
+- Keep the normal TODO widget viewport unchanged while sharing its scrolling shortcuts.
+- Add modal background regression coverage and interactive long-plan verification.
+
 ## 0.15.0
 
 - Add an opt-in Focus mode with compact tool summaries, prioritized footer identity, and reduced secondary metrics.

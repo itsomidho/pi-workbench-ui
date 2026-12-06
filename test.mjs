@@ -16,6 +16,7 @@ const jiti = createJiti(import.meta.url, { alias: {
 } });
 const { default: extension, frame, validPlan, gutterLine, footerStats, formatFooterUsage, toolTitle, preview, TodoViewport } = await jiti.import('./index.ts');
 const { layoutFooter } = await jiti.import('./footer-layout.ts');
+const { renderModal } = await jiti.import('./modal-frame.ts');
 const { visibleWidth, Text, CURSOR_MARKER } = await import(require.resolve('@earendil-works/pi-tui'));
 const events = {}, commands = {}, shortcuts = {}, entries = [], tools = [], notifications = [];
 let resolver, widget, footerFactory, editorFactory;
@@ -26,7 +27,7 @@ const pi = {
  getThinkingLevel() { return 'high'; },
 };
 extension(pi);
-const theme = { fg: (_color, s) => s };
+const theme = { fg: (_color, s) => s, bg: (color, s) => `<${color}>${s}</${color}>` };
 const ctx = { mode: 'tui', cwd: '/tmp/test', model: { id: 'test' },
  sessionManager: { getBranch: () => entries, getEntries: () => entries, buildContextEntries: () => entries, getSessionName: () => 'UI session', getLeafId: () => String(entries.length) },
  getContextUsage: () => ({ percent: 10 }),
@@ -502,6 +503,8 @@ const focusFooter = layoutFooter(80, { ...layoutFixture, focus: true, statuses: 
 assert.equal(focusFooter.length, 1, 'focus footer keeps only essential identity metrics');
 assert.match(focusFooter[0], /ctx 23\.6%/);
 assert.ok(layoutFooter(24, { ...layoutFixture, focus: true, statuses: '' }).every(row => visibleWidth(row) <= 24), 'focus footer fits narrow terminals');
+const panelRows = renderModal(theme, 30, 8, 'TODO 1/12', ['Workflow: test', '▸ Active task █'], '1–10 of 12', 'customMessageBg');
+assert.ok(panelRows.every(row => row.includes('<customMessageBg>')), 'TODO peek panel fills its background');
 for (const verticalPadding of [0, 1, 3]) {
  const draw = (width, usage) => frame(new Text('body', 0, 0), 'done', 'bottom', s => s, true, { ...defaultsForAnsi(), verticalPadding }, true, () => usage).render(width);
  const wrappingUsage = 'shared turn: ↑120 ↓878 R248.4k W300';

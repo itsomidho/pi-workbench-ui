@@ -289,7 +289,10 @@ export default function (pi: ExtensionAPI) {
   let plan = empty();
   let visible = true;
   let peek: ReturnType<TUI['showOverlay']> | undefined;
+  let peekStart = 0;
+  const peekPageSize = 10;
   const closePeek = () => { peek?.hide(); peek = undefined; };
+  const resetPeek = () => { peekStart = 0; };
   const todoViewport = new TodoViewport();
   const workflowLabel = () => plan.items.length && plan.workflow ? `Workflow/skill: ${plan.workflow}` : '';
   const roleLabel = (item: Item) => item.role ? ` · Assigned: ${item.role}` : '';
@@ -329,6 +332,7 @@ export default function (pi: ExtensionAPI) {
   };
   const restore = (ctx: ExtensionContext) => {
     closePeek();
+    resetPeek();
     todoViewport.reset();
     plan = empty();
     titles.clear(); pendingTitles.clear();
@@ -351,6 +355,7 @@ export default function (pi: ExtensionAPI) {
     if (event.source === 'extension' || (!event.text.trim() && !event.images?.length) || isCommand) return;
     if (plan.items.length === 0 || !plan.items.every(item => item.status === 'completed')) return;
     plan = empty();
+    resetPeek();
     todoViewport.reset();
     pi.appendEntry('workbench-plan', plan);
     refresh(ctx);
@@ -376,7 +381,10 @@ export default function (pi: ExtensionAPI) {
     async execute(_id, params, signal, _update, ctx) {
       if (signal?.aborted) throw new Error('Cancelled');
       if (!validPlan(params)) throw new Error('Invalid plan: check item text, statuses (at most one active step), and assignment labels');
-      if (plan.title !== params.title || !params.items.length) todoViewport.reset();
+      if (plan.title !== params.title || !params.items.length) {
+        resetPeek();
+        todoViewport.reset();
+      }
       plan = structuredClone(params);
       // Custom entries also persist when invoked from codemode (nested tool
       // results are not separate transcript entries).
@@ -387,6 +395,7 @@ export default function (pi: ExtensionAPI) {
   });
   const scrollTodos = (delta: number, ctx: ExtensionContext) => {
     todoViewport.scroll(delta, plan.items);
+    peekStart = Math.max(0, Math.min(Math.max(0, plan.items.length - peekPageSize), peekStart + delta));
     refresh(ctx);
   };
   for (const [key, delta] of [['alt+k', -1], ['alt+j', 1]] as const) {
@@ -410,18 +419,26 @@ export default function (pi: ExtensionAPI) {
             invalidate() {},
             render(width) {
               const done = plan.items.filter(i => i.status === 'completed').length;
-              const start = todoViewport.start(plan.items);
-              const rows = plan.items.slice(start, start + todoViewport.size).map(i => {
+              const total = plan.items.length;
+              const start = Math.min(peekStart, Math.max(0, total - peekPageSize));
+              const shown = plan.items.slice(start, start + peekPageSize);
+              const overflowing = total > peekPageSize;
+              const thumbSize = overflowing ? Math.max(1, Math.floor((peekPageSize * peekPageSize) / total)) : 0;
+              const thumbStart = overflowing ? Math.min(peekPageSize - thumbSize, Math.floor(start / Math.max(1, total - peekPageSize) * (peekPageSize - thumbSize))) : 0;
+              const rows = shown.map((i, index) => {
                 const marker = i.status === 'completed' ? '✓' : i.status === 'in_progress' ? '▸' : '□';
-                return `${marker} ${clean(i.text)}${roleLabel(i)}`;
+                const bar = overflowing ? (index >= thumbStart && index < thumbStart + thumbSize ? '█' : '│') : '';
+                const content = `${marker} ${clean(i.text)}${roleLabel(i)}`;
+                return bar ? `${truncateToWidth(content, Math.max(1, width - 7))} ${bar}` : content;
               });
               const workflow = workflowLabel();
               if (workflow) rows.unshift(workflow);
               if (!rows.length) rows.push('No tasks');
-              return renderModal(ctx.ui.theme, width, 10, `TODO ${done}/${plan.items.length} · ${clean(plan.title)}`, rows, '/todos peek to close');
+              if (overflowing) rows.push(`${start + 1}–${Math.min(total, start + shown.length)} of ${total} · Alt+K ↑ / Alt+J ↓`);
+              return renderModal(ctx.ui.theme, width, 16, `TODO ${done}/${total} · ${clean(plan.title)}`, rows, '/todos peek to close', 'customMessageBg');
             },
-          }, { anchor: 'top-right', width: '38%', minWidth: 42, maxHeight: 10, margin: 1, nonCapturing: true,
-            visible: (width, height) => width >= 100 && height >= 14 });
+          }, { anchor: 'top-right', width: '38%', minWidth: 42, maxHeight: 16, margin: 1, nonCapturing: true,
+            visible: (width, height) => width >= 100 && height >= 18 });
           return;
         }
       }
