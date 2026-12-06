@@ -29,6 +29,16 @@ with tempfile.TemporaryDirectory(prefix='workbench-ui-pty-') as directory:
         assert b'/task-usage' in output[start:], 'Tab did not accept slash-command completion'
         os.write(master, b'\x03'); drain(.3)
         start = len(output)
+        os.write(master, b'/todos'); drain(.4)
+        os.write(master, b' '); drain(.8)
+        suggestions = output[start:]
+        if b'Show the full TODO list' not in suggestions:
+            os.write(master, b'\t'); drain(.6)
+            suggestions = output[start:]
+        assert b'Show the full TODO list' in suggestions, suggestions[-2000:]
+        assert b'Toggle an upper-right TODO overlay' in suggestions, suggestions[-2000:]
+        os.write(master, b'\x03'); drain(.3)
+        start = len(output)
         os.write(master, b'@workbench-autoc'); drain(.9)
         assert b'workbench-autocomplete-fixture.txt' in output[start:], 'Single file suggestion row is missing'
         start = len(output)

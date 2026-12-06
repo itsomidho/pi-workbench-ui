@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.15.2
+
+- Add native `/todos` argument completions for all supported subcommands.
+- Add TODO command hints and improved spacing to the persistent widget.
+- Align the peek scrollbar in a dedicated column with distinct track and thumb styling.
+
 ## 0.15.1
 
 - Make `/todos peek` show the complete plan when it fits, with a scrollbar for longer plans.

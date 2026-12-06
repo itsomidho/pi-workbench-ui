@@ -10,7 +10,7 @@ import { registerTaskUsage } from './task-usage.ts';
 import { PromptHistory, promptText, registerPromptSuggestions, renderHistoryGhost } from './prompt-suggestions.ts';
 import { registerActivityStatus } from './activity-status.ts';
 import { openChangesPanel } from './changes-panel.ts';
-import { openCommandHelp, uiCommandCompletions } from './command-help.ts';
+import { openCommandHelp, todoCommandCompletions, uiCommandCompletions } from './command-help.ts';
 import { ActivityPulse } from './activity-pulse.ts';
 import { layoutFooter } from './footer-layout.ts';
 import { renderModal } from './modal-frame.ts';
@@ -314,7 +314,7 @@ export default function (pi: ExtensionAPI) {
           return [gutterLine(theme.fg('accent', `TODO ${done}/${plan.items.length} · ${detail}`), width, settings.padding)];
         }
         return ['', theme.fg('accent', `TODO · ${clean(plan.title)} · ${done}/${plan.items.length}`),
-          ...(workflow ? [theme.fg('dim', `  ${workflow}`)] : []),
+          ...(workflow ? [theme.fg('dim', `  ${workflow}`), ''] : ['']),
           ...(shown.length ? shown.map(i => {
             const row = `  ${i.status === 'completed' ? '✓' : i.status === 'in_progress' ? '▸' : '□'}  ${clean(i.text)}`;
             const role = roleLabel(i);
@@ -324,7 +324,11 @@ export default function (pi: ExtensionAPI) {
             const color = i.status === 'in_progress' ? pulse.color('accent', 'warning') : i.status === 'completed' ? 'success' : 'dim';
             return theme.fg(color, showRole ? truncateToWidth(row, textWidth) + role : row);
           }) : [theme.fg('dim', '  No tasks yet · use /think to discuss and plan your task')]),
-          ...(plan.items.length > todoViewport.size ? [theme.fg('dim', `  ${start + 1}–${start + shown.length} of ${plan.items.length} · Alt+K ↑ / Alt+J ↓ · ${todoViewport.following ? 'following' : '/todos follow'}`)] : []),
+          ...(plan.items.length > todoViewport.size ? [
+            '',
+            theme.fg('dim', truncateToWidth('  Commands: /todos peek · /todos all · /todos up/down', rowWidth)),
+            theme.fg('dim', `  ${start + 1}–${start + shown.length} of ${plan.items.length} · Alt+K ↑ / Alt+J ↓ · ${todoViewport.following ? 'following' : '/todos follow'}`),
+          ] : [theme.fg('dim', truncateToWidth('  Commands: /todos peek · /todos all', rowWidth))]),
           '',
         ].map(line => gutterLine(line, width, settings.padding));
       },
@@ -408,6 +412,7 @@ export default function (pi: ExtensionAPI) {
   }
   pi.registerCommand('todos', {
     description: 'Toggle TODO panel | all | peek | up | down | follow',
+    getArgumentCompletions: todoCommandCompletions,
     handler: async (args, ctx) => {
       const action = args.trim();
       if (action === 'peek') {
@@ -425,16 +430,24 @@ export default function (pi: ExtensionAPI) {
               const overflowing = total > peekPageSize;
               const thumbSize = overflowing ? Math.max(1, Math.floor((peekPageSize * peekPageSize) / total)) : 0;
               const thumbStart = overflowing ? Math.min(peekPageSize - thumbSize, Math.floor(start / Math.max(1, total - peekPageSize) * (peekPageSize - thumbSize))) : 0;
+              const inner = Math.max(1, width - 4);
+              const track = ctx.ui.theme.fg('borderMuted', '│');
+              const thumb = ctx.ui.theme.fg('accent', '█');
+              const withBar = (content: string, bar = track) => {
+                if (!overflowing) return content;
+                const text = truncateToWidth(content, Math.max(1, inner - 1));
+                return text + ' '.repeat(Math.max(0, inner - 1 - visibleWidth(text))) + bar;
+              };
               const rows = shown.map((i, index) => {
                 const marker = i.status === 'completed' ? '✓' : i.status === 'in_progress' ? '▸' : '□';
-                const bar = overflowing ? (index >= thumbStart && index < thumbStart + thumbSize ? '█' : '│') : '';
-                const content = `${marker} ${clean(i.text)}${roleLabel(i)}`;
-                return bar ? `${truncateToWidth(content, Math.max(1, width - 7))} ${bar}` : content;
+                const bar = index >= thumbStart && index < thumbStart + thumbSize ? thumb : track;
+                return withBar(`${marker} ${clean(i.text)}${roleLabel(i)}`, bar);
               });
               const workflow = workflowLabel();
-              if (workflow) rows.unshift(workflow);
-              if (!rows.length) rows.push('No tasks');
-              if (overflowing) rows.push(`${start + 1}–${Math.min(total, start + shown.length)} of ${total} · Alt+K ↑ / Alt+J ↓`);
+              if (workflow) rows.unshift(withBar(workflow));
+              if (!rows.length) rows.push(withBar('No tasks'));
+              rows.push(withBar('Commands: /todos all · /todos up/down'));
+              if (overflowing) rows.push(withBar(`${start + 1}–${Math.min(total, start + shown.length)} of ${total} · Alt+K ↑ / Alt+J ↓`));
               return renderModal(ctx.ui.theme, width, 16, `TODO ${done}/${total} · ${clean(plan.title)}`, rows, '/todos peek to close', 'customMessageBg');
             },
           }, { anchor: 'top-right', width: '38%', minWidth: 42, maxHeight: 16, margin: 1, nonCapturing: true,

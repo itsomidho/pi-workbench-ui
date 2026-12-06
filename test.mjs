@@ -54,6 +54,7 @@ await assert.rejects(tools[0].execute('abort', plan, AbortSignal.abort(), undefi
 assert.equal(entries.length, savedCount);
 for (const bad of [null, {}, { title: 'x', items: [{ text: '', status: 'pending' }] }, { title: 'x', items: [{ text: 'x', status: 'wrong' }] }, { title: 'x', items: Array(51).fill({ text: 'x', status: 'pending' }) }]) assert.equal(validPlan(bad), false);
 // Completion, full-list command and visibility controls.
+assert.deepEqual(commands.todos.getArgumentCompletions('').map(item => item.value), ['all', 'peek', 'up', 'down', 'follow']);
 const completed = { title: 'Build', items: [{ text: '日本語 task', status: 'completed' }] };
 await tools[0].execute('done', completed, undefined, undefined, ctx);
 assert.match(widget(tui, theme).render(80).join('\n'), /1\/1/);
@@ -85,17 +86,20 @@ for (const restore of [events.session_start, events.session_tree]) {
  await restore({}, ctx);
  const view = widget(tui, theme).render(80);
  assert.match(view[2], /Workflow\/skill: example-development/);
- assert.doesNotMatch(view[3], /Assigned:/);
- assert.match(view[4], /▸  Update 日本語.*Assigned: developer/);
- assert.match(view[5], /□  Verify header.*Assigned: qa/);
+ assert.equal(view[3].trim(), '');
+ assert.match(view[4], /Save brief/);
+ assert.doesNotMatch(view[4], /Assigned:/);
+ assert.match(view[5], /▸  Update 日本語.*Assigned: developer/);
+ assert.match(view[6], /□  Verify header.*Assigned: qa/);
+ assert.match(view.at(-2), /\/todos peek · \/todos all/);
 }
 await commands.todos.handler('all', ctx);
 assert.match(notifications.at(-1), /^Workflow\/skill: example-development\n/);
 assert.match(notifications.at(-1), /\[in_progress\] Update 日本語 header with a deliberately long task title · Assigned: developer/);
 const narrowAssigned = widget(tui, theme).render(40);
-assert.match(narrowAssigned[4], /▸  Update 日本語/);
-assert.doesNotMatch(narrowAssigned[4], /Assigned:/);
-assert.match(narrowAssigned[5], /Verify header.*Assigned: qa/);
+assert.match(narrowAssigned[5], /▸  Update 日本語/);
+assert.doesNotMatch(narrowAssigned[5], /Assigned:/);
+assert.match(narrowAssigned[6], /Verify header.*Assigned: qa/);
 for (const width of [0, 1, 2, 20, 40, 50, 80]) {
  for (const line of widget(tui, theme).render(width)) assert.ok(visibleWidth(line) <= width);
 }

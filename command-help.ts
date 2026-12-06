@@ -48,6 +48,10 @@ export const uiCommandCompletions = (prefix: string) => commandCatalog.filter(en
   const action = entry.command.split(' ')[1];
   return action.startsWith(prefix) ? [{ value: action, label: action, description: entry.description }] : [];
 });
+export const todoCommandCompletions = (prefix: string) => commandCatalog.filter(entry => entry.group === 'TODOs' && entry.command !== '/todos').flatMap(entry => {
+  const action = entry.command.split(' ')[1];
+  return action.startsWith(prefix) ? [{ value: action, label: action, description: entry.description }] : [];
+});
 export const commandHelpText = (settings: UISettings = defaults) => ['Workbench UI commands',
   'Type to search · ↑/↓ select · PageUp/PageDown scroll · Enter inserts draft only · Esc closes',
   'Edit the inserted draft, then submit it to apply. Settings save locally and reload Pi.',
