@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.15.0
+
+- Add an opt-in Focus mode with compact tool summaries, prioritized footer identity, and reduced secondary metrics.
+- Add /todos peek for a passive upper-right TODO overlay in wide terminals, with narrow-terminal fallback and preserved keyboard focus.
+- Preserve the existing TODO widget, scrolling, persistence, native renderers, and detailed layout by default.
+- Add responsive footer coverage and document the new commands and settings.
+
 ## 0.14.0
 
 - Add built-in CPU/RAM, load, session age and supported Codex quota status; no separate usage-status installation is needed.

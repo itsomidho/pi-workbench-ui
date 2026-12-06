@@ -9,6 +9,7 @@ type FooterRows = {
   usage: string;
   statuses: string;
   compact: boolean;
+  focus?: boolean;
 };
 
 // Keep the existing detailed view wherever it fits. On narrow terminals,
@@ -17,6 +18,12 @@ export function layoutFooter(width: number, data: FooterRows): string[] {
   if (width <= 0) return [''];
   const narrow = width < 60;
   const fit = (text: string) => truncateToWidth(text, width);
+  if (data.focus) {
+    const essential = `${data.context} · ${data.shortModel}`;
+    const full = `${data.shortLocation} · ${essential}`;
+    const line = visibleWidth(full) <= width ? full : visibleWidth(essential) <= width ? essential : fit(data.context);
+    return [line, ...(data.statuses ? wrapTextWithAnsi(data.statuses, width) : [])];
+  }
   const rows = data.compact ? [] : [narrow && visibleWidth(data.location) > width ? fit(data.shortLocation) : data.location];
   const usageLine = `${data.usage} ${data.context}`;
   if (visibleWidth(usageLine) + visibleWidth(data.model) + 2 <= width) {

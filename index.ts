@@ -13,6 +13,7 @@ import { openChangesPanel } from './changes-panel.ts';
 import { openCommandHelp, uiCommandCompletions } from './command-help.ts';
 import { ActivityPulse } from './activity-pulse.ts';
 import { layoutFooter } from './footer-layout.ts';
+import { renderModal } from './modal-frame.ts';
 import { registerUsageStatus } from './usage-status.ts';
 
 type Item = { text: string; status: 'pending' | 'in_progress' | 'completed'; role?: string };
@@ -287,11 +288,14 @@ export default function (pi: ExtensionAPI) {
   });
   let plan = empty();
   let visible = true;
+  let peek: ReturnType<TUI['showOverlay']> | undefined;
+  const closePeek = () => { peek?.hide(); peek = undefined; };
   const todoViewport = new TodoViewport();
   const workflowLabel = () => plan.items.length && plan.workflow ? `Workflow/skill: ${plan.workflow}` : '';
   const roleLabel = (item: Item) => item.role ? ` · Assigned: ${item.role}` : '';
   const refresh = (ctx: ExtensionContext) => {
     if (ctx.mode !== 'tui') return;
+    if (peek) activeUI?.requestRender();
     ctx.ui.setWidget('todos', settings.enabled && settings.todos && visible ? (_tui, theme) => ({
       invalidate() {},
       render(width: number) {
@@ -300,6 +304,12 @@ export default function (pi: ExtensionAPI) {
         const shown = plan.items.slice(start, start + todoViewport.size);
         const rowWidth = width - 2 * gutterPadding(width, settings.padding);
         const workflow = workflowLabel();
+        if (settings.focusMode) {
+          if (!plan.items.length) return [];
+          const item = plan.items.find(i => i.status === 'in_progress') ?? plan.items.find(i => i.status === 'pending');
+          const detail = item ? `${clean(item.text)}${roleLabel(item)}` : clean(plan.title);
+          return [gutterLine(theme.fg('accent', `TODO ${done}/${plan.items.length} · ${detail}`), width, settings.padding)];
+        }
         return ['', theme.fg('accent', `TODO · ${clean(plan.title)} · ${done}/${plan.items.length}`),
           ...(workflow ? [theme.fg('dim', `  ${workflow}`)] : []),
           ...(shown.length ? shown.map(i => {
@@ -318,6 +328,7 @@ export default function (pi: ExtensionAPI) {
     }) : undefined);
   };
   const restore = (ctx: ExtensionContext) => {
+    closePeek();
     todoViewport.reset();
     plan = empty();
     titles.clear(); pendingTitles.clear();
@@ -387,10 +398,34 @@ export default function (pi: ExtensionAPI) {
     });
   }
   pi.registerCommand('todos', {
-    description: 'Toggle TODO panel | all | up | down | follow',
+    description: 'Toggle TODO panel | all | peek | up | down | follow',
     handler: async (args, ctx) => {
       const action = args.trim();
-      if (action === 'all') {
+      if (action === 'peek') {
+        if (peek) { closePeek(); return; }
+        const tui = activeUI;
+        if (ctx.mode === 'tui' && settings.enabled && settings.todos && tui &&
+          tui.terminal.columns >= 100 && tui.terminal.rows >= 14) {
+          peek = tui.showOverlay({
+            invalidate() {},
+            render(width) {
+              const done = plan.items.filter(i => i.status === 'completed').length;
+              const start = todoViewport.start(plan.items);
+              const rows = plan.items.slice(start, start + todoViewport.size).map(i => {
+                const marker = i.status === 'completed' ? '✓' : i.status === 'in_progress' ? '▸' : '□';
+                return `${marker} ${clean(i.text)}${roleLabel(i)}`;
+              });
+              const workflow = workflowLabel();
+              if (workflow) rows.unshift(workflow);
+              if (!rows.length) rows.push('No tasks');
+              return renderModal(ctx.ui.theme, width, 10, `TODO ${done}/${plan.items.length} · ${clean(plan.title)}`, rows, '/todos peek to close');
+            },
+          }, { anchor: 'top-right', width: '38%', minWidth: 42, maxHeight: 10, margin: 1, nonCapturing: true,
+            visible: (width, height) => width >= 100 && height >= 14 });
+          return;
+        }
+      }
+      if (action === 'all' || action === 'peek') {
         const lines = plan.items.map(i => `[${i.status}] ${i.text}${roleLabel(i)}`);
         const workflow = workflowLabel();
         if (workflow) lines.unshift(workflow);
@@ -400,9 +435,10 @@ export default function (pi: ExtensionAPI) {
         if (action === 'follow') { todoViewport.reset(); refresh(ctx); }
         else scrollTodos(action === 'up' ? -1 : 1, ctx);
       } else if (!action) { visible = !visible; refresh(ctx); }
-      else ctx.ui.notify('Usage: /todos [all|up|down|follow]', 'info');
+      else ctx.ui.notify('Usage: /todos [all|peek|up|down|follow]', 'info');
     },
   });
+  pi.on('session_shutdown', closePeek);
   pi.on('session_tree', (_event, ctx) => restore(ctx));
   pi.on('session_start', (_event, ctx) => {
     if (settingsError && ctx.hasUI) ctx.ui.notify(`${settingsError}. UI disabled; use /ui reset to repair settings.`, 'error');
@@ -540,8 +576,10 @@ export default function (pi: ExtensionAPI) {
           const shortModel = clean(routed ? `router → ${physical ? last.model : 'unknown'}` : `${ctx.model?.id ?? 'no model'} · ${pi.getThinkingLevel()}`);
           // The built-in collector owns system/quota metrics. Retain the legacy
           // companion only when built-in metrics are disabled, avoiding duplicate rows.
-          const statuses = [...data.getExtensionStatuses().entries()].filter(([key]) =>
-            key !== 'usage-limits' || !settings.usageStatus).map(([key, value]) => {
+          const statuses = [...data.getExtensionStatuses().entries()].filter(([key]) => {
+            if (settings.focusMode && ['workbench-system-usage', 'workbench-turn-usage', 'usage-limits'].includes(key)) return false;
+            return key !== 'usage-limits' || !settings.usageStatus;
+          }).map(([key, value]) => {
             if (key !== 'usage-limits') return value;
             // This extension right-aligns its duplicate phase using NBSPs
             // against the full terminal width. Our gutter reduces that width.
@@ -551,7 +589,7 @@ export default function (pi: ExtensionAPI) {
           if (inner === 0) return [''];
           return layoutFooter(inner, {
             location, shortLocation, model: modelLine, shortModel, context, usage: formatFooterUsage(stats),
-            statuses: stripVTControlCharacters(statuses).replace(/[\r\n]/g, ' '), compact: settings.footer === 'compact',
+            statuses: stripVTControlCharacters(statuses).replace(/[\r\n]/g, ' '), compact: settings.footer === 'compact', focus: settings.focusMode,
           }).map(line => gutterLine(theme.fg('muted', line), width, settings.padding));
         },
       };
@@ -582,7 +620,12 @@ export default function (pi: ExtensionAPI) {
       renderCall(args, theme, context) {
         const child = original.renderCall?.(args, childTheme(theme), childContext(context)) ?? new Text(_name, 0, 0);
         const state = context.state ??= {};
-        return remember(gutter(frame(child, titles.get(context.toolCallId) ?? toolTitle(_name, args), 'top', s => {
+        const title = titles.get(context.toolCallId) ?? toolTitle(_name, args);
+        if (settings.focusMode) {
+          const header = new Text(theme.fg('muted', clean(title)), 0, 0);
+          return remember(gutter(header, settings.padding), child);
+        }
+        return remember(gutter(frame(child, title, 'top', s => {
           const status = state.workbenchBorderStatus ?? (context.isError ? settings.errorColor : context.durationMs != null ? settings.successColor : context.executionStarted ? settings.runningColor : settings.pendingColor);
           return theme.fg(status === settings.runningColor ? pulse.color(status, status === 'accent' ? 'warning' : 'accent') : status, s);
         }, false, settings), settings.padding), child);
@@ -597,6 +640,11 @@ export default function (pi: ExtensionAPI) {
           return `${options.isPartial ? 'running' : context.isError ? 'error' : 'done'}${timing}`;
         };
         state.workbenchBorderStatus = options.isPartial ? settings.runningColor : context.isError ? settings.errorColor : settings.successColor;
+        if (settings.focusMode && !options.expanded && !context.isError && !options.isPartial &&
+          result.content.every(c => c.type === 'text')) {
+          const summary = new Text(theme.fg('success', `✓ ${label()} · expand for output`), 0, 0);
+          return remember(gutter(summary, settings.padding), child);
+        }
         return remember(gutter(frame(preview(child, settings.previewLines, options.expanded || context.isError, result.content?.filter((c: any) => c.type === 'text').map((c: any) => c.text).join('\n') ?? '', ['bash', 'powershell'].includes(_name)), label, 'bottom', s => theme.fg(state.workbenchBorderStatus === settings.runningColor ? pulse.color(state.workbenchBorderStatus, state.workbenchBorderStatus === 'accent' ? 'warning' : 'accent') : state.workbenchBorderStatus, s), true, settings, result.content?.some((c: any) => c.type === 'text' && c.text?.trim() && c.text.trim() !== '(no output)'), () => settings.tokenUsage ? tokenUsage.label(context.toolCallId, theme) : ''), settings.padding), child);
       },
     };

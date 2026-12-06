@@ -498,6 +498,10 @@ for (const width of [0, 1, 2, 5, 20, 38, 58, 78, 118]) {
  assert.ok(layoutFooter(width, layoutFixture).every(row => visibleWidth(row) <= width));
 }
 assert.ok(!layoutFooter(28, { ...layoutFixture, usage: '↑≥123456789012345 ↓—' }).some(row => /↑≥/.test(row)), 'do not show a clipped lower bound');
+const focusFooter = layoutFooter(80, { ...layoutFixture, focus: true, statuses: '' });
+assert.equal(focusFooter.length, 1, 'focus footer keeps only essential identity metrics');
+assert.match(focusFooter[0], /ctx 23\.6%/);
+assert.ok(layoutFooter(24, { ...layoutFixture, focus: true, statuses: '' }).every(row => visibleWidth(row) <= 24), 'focus footer fits narrow terminals');
 for (const verticalPadding of [0, 1, 3]) {
  const draw = (width, usage) => frame(new Text('body', 0, 0), 'done', 'bottom', s => s, true, { ...defaultsForAnsi(), verticalPadding }, true, () => usage).render(width);
  const wrappingUsage = 'shared turn: ↑120 ↓878 R248.4k W300';

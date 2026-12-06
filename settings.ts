@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { homedir } from 'node:os';
-export const defaults = { enabled: true, padding: 1, verticalPadding: 1, todos: true, tokenUsage: true, usageStatus: true, activityStatus: true, activityChars: false, promptSuggestions: false, promptBorders: true, promptStyle: 'right', promptLabel: 'You', promptBorderColor: '#5F929B', footer: 'detailed', previewLines: 12, reducedMotion: false, pulseSpeed: 'normal', pendingColor: 'borderMuted', runningColor: 'warning', successColor: 'borderMuted', errorColor: 'error' };
+export const defaults = { enabled: true, padding: 1, verticalPadding: 1, todos: true, focusMode: false, tokenUsage: true, usageStatus: true, activityStatus: true, activityChars: false, promptSuggestions: false, promptBorders: true, promptStyle: 'right', promptLabel: 'You', promptBorderColor: '#5F929B', footer: 'detailed', previewLines: 12, reducedMotion: false, pulseSpeed: 'normal', pendingColor: 'borderMuted', runningColor: 'warning', successColor: 'borderMuted', errorColor: 'error' };
 export type UISettings = typeof defaults;
 const colors = ['borderMuted', 'muted', 'dim', 'accent', 'warning', 'success', 'error'];
 type SettingDefinition = { description: string; example: string | number | boolean } & (
@@ -14,6 +14,7 @@ export const settingDefinitions: Record<keyof UISettings, SettingDefinition> = {
   padding: { kind: 'integer', min: 0, max: 3, description: 'Horizontal gutters, tool padding and owned editor inset.', example: 1 },
   verticalPadding: { kind: 'integer', min: 0, max: 3, description: 'Blank rows inside tool frames.', example: 1 },
   todos: { kind: 'boolean', description: 'Persistently show or hide the TODO panel.', example: true },
+  focusMode: { kind: 'boolean', description: 'Show compact tool output, footer and TODO summary.', example: true },
   tokenUsage: { kind: 'boolean', description: 'Show token usage in tool frames and footer.', example: true },
   usageStatus: { kind: 'boolean', description: 'Show built-in system metrics and supported provider quotas in the footer.', example: true },
   activityStatus: { kind: 'boolean', description: 'Show live model and tool activity in the working indicator.', example: true },

@@ -15,6 +15,7 @@ export const commandCatalog: readonly Entry[] = [
   { group: 'UI', command: '/ui enable', description: 'Restore the custom UI with saved settings' },
   { group: 'TODOs', command: '/todos', description: 'Toggle the TODO panel' },
   { group: 'TODOs', command: '/todos all', description: 'Show the full TODO list' },
+  { group: 'TODOs', command: '/todos peek', description: 'Toggle an upper-right TODO overlay in wide terminals' },
   { group: 'TODOs', command: '/todos up', description: 'Scroll toward earlier tasks; shortcut Alt+K' },
   { group: 'TODOs', command: '/todos down', description: 'Scroll toward later tasks; shortcut Alt+J' },
   { group: 'TODOs', command: '/todos follow', description: 'Resume following active/next pending work, or the final completed items' },
