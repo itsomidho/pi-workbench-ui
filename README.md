@@ -32,7 +32,7 @@ Extensions execute with your user permissions. Review code before installation.
 curl -fsSL https://raw.githubusercontent.com/itsomidho/pi-workbench-ui/main/install.sh | bash
 ```
 
-This downloads the tagged **v0.15.2** archive into `~/.pi-workbench-ui` and registers the local directory with Pi. It requires Bash, curl, tar, Node.js 22.13+, GNU mv, and an installed `pi` command. On repeat runs it safely updates recognized older archive installs and backs up the previous copy; it refuses Git checkouts, symlinks, unrelated directories, and downgrades. Review remote scripts before running them; see [Installation and updates](docs/installation.md) for download-first instructions, options and archive updates.
+This downloads the tagged **v0.15.3** archive into `~/.pi-workbench-ui` and registers the local directory with Pi. It requires Bash, curl, tar, Node.js 22.13+, GNU mv, and an installed `pi` command. On repeat runs it safely updates recognized older archive installs and backs up the previous copy; it refuses Git checkouts, symlinks, unrelated directories, and downgrades. Review remote scripts before running them; see [Installation and updates](docs/installation.md) for download-first instructions, options and archive updates.
 
 Alternatively, let Pi manage a Git package:
 
@@ -81,7 +81,7 @@ If the checkout has local changes or cannot fast-forward, resolve them before up
 | `/ui redraw` | Force a clean terminal repaint without changing messages |
 | `/ui enable` | Restore custom UI using saved settings |
 
-Use `/todos peek` to toggle a live, keyboard-passive overlay in the upper-right. It shows the complete list when ten or fewer tasks fit; longer plans use a fixed-height opaque panel with a scrollbar thumb and the existing Alt+K/J or `/todos up`/`/todos down` scrolling. The panel overlays rather than reflows the transcript and uses a theme-derived background. Below 100 columns or 18 rows, `/todos peek` falls back to the full text list when opening, and an already-open overlay hides until space returns.
+Use `/todos peek` to toggle a live, keyboard-passive overlay in the upper-right. It shows the complete list when ten or fewer tasks fit; longer plans use a fixed-height opaque panel with a scrollbar thumb and the existing Alt+K/J or `/todos up`/`/todos down` scrolling. The panel overlays rather than reflows the transcript and uses a theme-derived background. Below 100 columns or 20 rows, `/todos peek` falls back to the full text list when opening, and an already-open overlay hides until space returns.
 
 Set `/ui set focusMode true` for a one-line TODO summary, a footer centered on context and model, and successful text-only tool results collapsed to summaries. Expand tools as usual for full output. Errors and non-text results stay visible. Use `/ui set focusMode false` to restore the previous layout.
 

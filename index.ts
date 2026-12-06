@@ -438,20 +438,21 @@ export default function (pi: ExtensionAPI) {
                 const text = truncateToWidth(content, Math.max(1, inner - 1));
                 return text + ' '.repeat(Math.max(0, inner - 1 - visibleWidth(text))) + bar;
               };
-              const rows = shown.map((i, index) => {
+              const taskRows = shown.flatMap((i, index) => {
                 const marker = i.status === 'completed' ? '✓' : i.status === 'in_progress' ? '▸' : '□';
                 const bar = index >= thumbStart && index < thumbStart + thumbSize ? thumb : track;
-                return withBar(`${marker} ${clean(i.text)}${roleLabel(i)}`, bar);
+                const row = withBar(`${marker} ${clean(i.text)}${roleLabel(i)}`, bar);
+                return !overflowing && index < shown.length - 1 ? [row, ''] : [row];
               });
               const workflow = workflowLabel();
-              if (workflow) rows.unshift(withBar(workflow));
+              const rows = workflow ? [withBar(workflow), '', ...taskRows] : taskRows;
               if (!rows.length) rows.push(withBar('No tasks'));
-              rows.push(withBar('Commands: /todos all · /todos up/down'));
+              rows.push('', withBar('Commands: /todos all · /todos up/down'));
               if (overflowing) rows.push(withBar(`${start + 1}–${Math.min(total, start + shown.length)} of ${total} · Alt+K ↑ / Alt+J ↓`));
-              return renderModal(ctx.ui.theme, width, 16, `TODO ${done}/${total} · ${clean(plan.title)}`, rows, '/todos peek to close', 'customMessageBg');
+              return renderModal(ctx.ui.theme, width, 28, `TODO ${done}/${total} · ${clean(plan.title)}`, rows, '/todos peek to close', 'customMessageBg');
             },
-          }, { anchor: 'top-right', width: '38%', minWidth: 42, maxHeight: 16, margin: 1, nonCapturing: true,
-            visible: (width, height) => width >= 100 && height >= 18 });
+          }, { anchor: 'top-right', width: '38%', minWidth: 42, maxHeight: 28, margin: 1, nonCapturing: true,
+            visible: (width, height) => width >= 100 && height >= 20 });
           return;
         }
       }

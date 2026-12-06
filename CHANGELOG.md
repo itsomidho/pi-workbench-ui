@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.15.3
+
+- Add responsive vertical spacing to the TODO peek popup for improved readability.
+- Preserve compact long-list scrolling while spacing short lists more generously.
+- Keep scrollbar alignment and command/range footer behavior intact.
+
 ## 0.15.2
 
 - Add native `/todos` argument completions for all supported subcommands.
