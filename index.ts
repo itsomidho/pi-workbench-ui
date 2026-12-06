@@ -299,7 +299,7 @@ export default function (pi: ExtensionAPI) {
   const refresh = (ctx: ExtensionContext) => {
     if (ctx.mode !== 'tui') return;
     if (peek) activeUI?.requestRender();
-    ctx.ui.setWidget('todos', settings.enabled && settings.todos && visible ? (_tui, theme) => ({
+    ctx.ui.setWidget('todos', settings.enabled && settings.todos && visible && !peek ? (_tui, theme) => ({
       invalidate() {},
       render(width: number) {
         const done = plan.items.filter(i => i.status === 'completed').length;
@@ -416,7 +416,7 @@ export default function (pi: ExtensionAPI) {
     handler: async (args, ctx) => {
       const action = args.trim();
       if (action === 'peek') {
-        if (peek) { closePeek(); return; }
+        if (peek) { closePeek(); refresh(ctx); return; }
         const tui = activeUI;
         if (ctx.mode === 'tui' && settings.enabled && settings.todos && tui &&
           tui.terminal.columns >= 100 && tui.terminal.rows >= 14) {
@@ -453,6 +453,7 @@ export default function (pi: ExtensionAPI) {
             },
           }, { anchor: 'top-right', width: '38%', minWidth: 42, maxHeight: 28, margin: 1, nonCapturing: true,
             visible: (width, height) => width >= 100 && height >= 20 });
+          refresh(ctx);
           return;
         }
       }

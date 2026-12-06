@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.15.4
+
+- Hide the persistent TODO widget while the `/todos peek` popup is open.
+- Restore the widget automatically when the popup closes or the session state resets.
+- Preserve passive prompt focus and the existing normal TODO layout outside peek mode.
+
 ## 0.15.3
 
 - Add responsive vertical spacing to the TODO peek popup for improved readability.
