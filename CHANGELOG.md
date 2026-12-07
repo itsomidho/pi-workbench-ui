@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.15.5
+
+- Restore the lower TODO widget when the peek overlay no longer fits, and bring peek back when the terminal grows.
+- Reduce task spacing in short terminals to keep the TODO list, command footer, and border visible.
+- Reuse unchanged footer rows and skip redundant truncation for rows that already fit.
+- Add regression coverage for resize and footer cache invalidation.
+
 ## 0.15.4
 
 - Hide the persistent TODO widget while the `/todos peek` popup is open.

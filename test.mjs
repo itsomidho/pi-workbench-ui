@@ -528,9 +528,19 @@ const perfCtx = { ...integrationCtx,
  sessionManager: { ...integrationCtx.sessionManager, getEntries: () => { scans++; return history; } },
 };
 await events.session_start({}, perfCtx);
-const perfFooter = footerFactory(tui, theme, { onBranchChange: () => () => {}, getGitBranch: () => 'main', getExtensionStatuses: () => new Map() });
+const perfStatuses = new Map();
+const perfFooter = footerFactory(tui, theme, { onBranchChange: () => () => {}, getGitBranch: () => 'main', getExtensionStatuses: () => perfStatuses });
 const scanStart = scans;
+const initialFooter = perfFooter.render(160);
+assert.strictEqual(perfFooter.render(160), initialFooter, 'unchanged footer reuses rendered rows');
+perfStatuses.set('fixture', 'Live fixture status');
+const updatedFooter = perfFooter.render(160);
+assert.notStrictEqual(updatedFooter, initialFooter);
+assert.match(updatedFooter.join('\n'), /Live fixture status/);
+assert.notStrictEqual(perfFooter.render(80), updatedFooter);
 perfFooter.render(160);
+perfFooter.invalidate();
+assert.notStrictEqual(perfFooter.render(160), updatedFooter);
 for (let i = 0; i < 1000; i++) { perfFooter.invalidate(); perfFooter.render(160); }
 assert.equal(scans - scanStart, 1);
 assert.equal(projections, 1);

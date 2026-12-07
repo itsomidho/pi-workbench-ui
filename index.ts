@@ -58,8 +58,12 @@ const gutterPadding = (width: number, padding: number) => Math.min(padding, Math
 export function gutterLine(line: string, width: number, padding = 1): string {
   const pad = gutterPadding(width, padding);
   const inner = Math.max(0, width - pad * 2);
-  const text = truncateToWidth(line, inner);
-  return ' '.repeat(pad) + closeStyles(text) + ' '.repeat(Math.max(0, inner - visibleWidth(text)) + pad);
+  // Most rows already fit (framed tools, wrapped footer rows, and short labels).
+  // Avoid running the ANSI truncation pass as well as a width scan for those rows.
+  const lineWidth = visibleWidth(line);
+  const text = inner > 0 && lineWidth <= inner ? line : truncateToWidth(line, inner);
+  const textWidth = text === line ? lineWidth : visibleWidth(text);
+  return ' '.repeat(pad) + closeStyles(text) + ' '.repeat(Math.max(0, inner - textWidth) + pad);
 }
 
 function gutter(child: Component, padding = 1): Component {
@@ -291,6 +295,9 @@ export default function (pi: ExtensionAPI) {
   let peek: ReturnType<TUI['showOverlay']> | undefined;
   let peekStart = 0;
   const peekPageSize = 10;
+  const peekMargin = 1;
+  const peekMaxHeight = 28;
+  const peekFits = (columns: number, rows: number) => columns >= 100 && rows >= 20;
   const closePeek = () => { peek?.hide(); peek = undefined; };
   const resetPeek = () => { peekStart = 0; };
   const todoViewport = new TodoViewport();
@@ -299,9 +306,11 @@ export default function (pi: ExtensionAPI) {
   const refresh = (ctx: ExtensionContext) => {
     if (ctx.mode !== 'tui') return;
     if (peek) activeUI?.requestRender();
-    ctx.ui.setWidget('todos', settings.enabled && settings.todos && visible && !peek ? (_tui, theme) => ({
+    ctx.ui.setWidget('todos', settings.enabled && settings.todos && visible ? (tui, theme) => ({
       invalidate() {},
       render(width: number) {
+        // Pi evaluates overlay visibility on resize; use the same test for the widget.
+        if (peek && peekFits(tui.terminal.columns, tui.terminal.rows)) return [];
         const done = plan.items.filter(i => i.status === 'completed').length;
         const start = todoViewport.start(plan.items);
         const shown = plan.items.slice(start, start + todoViewport.size);
@@ -419,7 +428,7 @@ export default function (pi: ExtensionAPI) {
         if (peek) { closePeek(); refresh(ctx); return; }
         const tui = activeUI;
         if (ctx.mode === 'tui' && settings.enabled && settings.todos && tui &&
-          tui.terminal.columns >= 100 && tui.terminal.rows >= 14) {
+          peekFits(tui.terminal.columns, tui.terminal.rows)) {
           peek = tui.showOverlay({
             invalidate() {},
             render(width) {
@@ -438,21 +447,25 @@ export default function (pi: ExtensionAPI) {
                 const text = truncateToWidth(content, Math.max(1, inner - 1));
                 return text + ' '.repeat(Math.max(0, inner - 1 - visibleWidth(text))) + bar;
               };
+              const workflow = workflowLabel();
+              const height = Math.min(peekMaxHeight, tui.terminal.rows - 2 * peekMargin);
+              // Reserve both borders, footer rows and section gaps before spacing tasks.
+              const compactHeight = 2 + (workflow ? 2 : 0) + Math.max(1, shown.length) + 2 + Number(overflowing);
+              const spaceTasks = !overflowing && compactHeight + shown.length - 1 <= height;
               const taskRows = shown.flatMap((i, index) => {
                 const marker = i.status === 'completed' ? '✓' : i.status === 'in_progress' ? '▸' : '□';
                 const bar = index >= thumbStart && index < thumbStart + thumbSize ? thumb : track;
                 const row = withBar(`${marker} ${clean(i.text)}${roleLabel(i)}`, bar);
-                return !overflowing && index < shown.length - 1 ? [row, ''] : [row];
+                return spaceTasks && index < shown.length - 1 ? [row, ''] : [row];
               });
-              const workflow = workflowLabel();
               const rows = workflow ? [withBar(workflow), '', ...taskRows] : taskRows;
               if (!rows.length) rows.push(withBar('No tasks'));
               rows.push('', withBar('Commands: /todos all · /todos up/down'));
               if (overflowing) rows.push(withBar(`${start + 1}–${Math.min(total, start + shown.length)} of ${total} · Alt+K ↑ / Alt+J ↓`));
-              return renderModal(ctx.ui.theme, width, 28, `TODO ${done}/${total} · ${clean(plan.title)}`, rows, '/todos peek to close', 'customMessageBg');
+              return renderModal(ctx.ui.theme, width, height, `TODO ${done}/${total} · ${clean(plan.title)}`, rows, '/todos peek to close', 'customMessageBg');
             },
-          }, { anchor: 'top-right', width: '38%', minWidth: 42, maxHeight: 28, margin: 1, nonCapturing: true,
-            visible: (width, height) => width >= 100 && height >= 20 });
+          }, { anchor: 'top-right', width: '38%', minWidth: 42, maxHeight: peekMaxHeight, margin: peekMargin, nonCapturing: true,
+            visible: peekFits });
           refresh(ctx);
           return;
         }
@@ -574,13 +587,15 @@ export default function (pi: ExtensionAPI) {
       let stats = footerStats([], []);
       let cachedUsage: ReturnType<ExtensionContext['getContextUsage']>;
       let usageModel: unknown;
+      let footerKey: string | undefined;
+      let footerLines: string[] = [];
       return {
         dispose() {
           unsubscribe();
           if (activeUI === tui) activeUI = undefined;
         },
-        // Theme invalidation must not rebuild session projections on each key.
-        invalidate() {},
+        // Clear themed output, not the underlying session projections.
+        invalidate() { footerKey = undefined; },
         render(width) {
           const current = ctx.sessionManager.getLeafId();
           const changed = leaf !== current;
@@ -619,10 +634,15 @@ export default function (pi: ExtensionAPI) {
           }).filter(Boolean).join(' · ');
           const inner = Math.max(0, width - Math.min(settings.padding, Math.max(0, Math.floor((width - 1) / 2))) * 2);
           if (inner === 0) return [''];
-          return layoutFooter(inner, {
+          const rows = {
             location, shortLocation, model: modelLine, shortModel, context, usage: formatFooterUsage(stats),
             statuses: stripVTControlCharacters(statuses).replace(/[\r\n]/g, ' '), compact: settings.footer === 'compact', focus: settings.focusMode,
-          }).map(line => gutterLine(theme.fg('muted', line), width, settings.padding));
+          };
+          const key = JSON.stringify([width, settings.padding, rows]);
+          if (key === footerKey) return footerLines;
+          footerLines = layoutFooter(inner, rows).map(line => gutterLine(theme.fg('muted', line), width, settings.padding));
+          footerKey = key;
+          return footerLines;
         },
       };
     });
