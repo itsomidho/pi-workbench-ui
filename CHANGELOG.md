@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.15.6
+
+- Suggest `/think` in the empty TODO panel only when the session actually exposes that command, and otherwise ask Pi to create a plan.
+- Cover prompt-template and skill-command detection in the TODO unit tests and document the conditional hint.
+- Update archive installer defaults and installation examples to v0.15.6.
+
 ## 0.15.5
 
 - Restore the lower TODO widget when the peek overlay no longer fits, and bring peek back when the terminal grows.
