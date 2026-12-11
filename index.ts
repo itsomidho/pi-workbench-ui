@@ -303,9 +303,17 @@ export default function (pi: ExtensionAPI) {
   const todoViewport = new TodoViewport();
   const workflowLabel = () => plan.items.length && plan.workflow ? `Workflow/skill: ${plan.workflow}` : '';
   const roleLabel = (item: Item) => item.role ? ` · Assigned: ${item.role}` : '';
+  // `/think` comes from Pi Workbench, not this package. Suggest it only when the
+  // session actually exposes that command, so other projects get a plain hint.
+  let thinkHint = false;
+  const detectThinkHint = () => {
+    try { thinkHint = pi.getCommands().some(command => command.name === 'think' || command.name === 'skill:think'); }
+    catch { thinkHint = false; }
+  };
   const refresh = (ctx: ExtensionContext) => {
     if (ctx.mode !== 'tui') return;
     if (peek) activeUI?.requestRender();
+    detectThinkHint();
     ctx.ui.setWidget('todos', settings.enabled && settings.todos && visible ? (tui, theme) => ({
       invalidate() {},
       render(width: number) {
@@ -332,7 +340,9 @@ export default function (pi: ExtensionAPI) {
             const showRole = role && textWidth >= Math.min(20, visibleWidth(row));
             const color = i.status === 'in_progress' ? pulse.color('accent', 'warning') : i.status === 'completed' ? 'success' : 'dim';
             return theme.fg(color, showRole ? truncateToWidth(row, textWidth) + role : row);
-          }) : [theme.fg('dim', '  No tasks yet · use /think to discuss and plan your task')]),
+          }) : [theme.fg('dim', thinkHint
+            ? '  No tasks yet · use /think to discuss and plan your task'
+            : '  No tasks yet · ask Pi to create a plan')]),
           ...(plan.items.length > todoViewport.size ? [
             '',
             theme.fg('dim', truncateToWidth('  Commands: /todos peek · /todos all · /todos up/down', rowWidth)),

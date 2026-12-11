@@ -91,7 +91,7 @@ The panel shows at most four items. It automatically follows the active task, or
 
 When explicitly known, `todo_plan` can include a shared `workflow` identifier (the workflow or skill name) and a `role` identifier on any item. The panel displays these as **Workflow/skill: …** and **Assigned: …**. For example, a `wordpress-development` plan can assign `developer` to an implementation item and `qa` to a verification item. These are declared assignments, not evidence that a skill was used or a separate agent ran. Omit unknown labels and keep known labels when sending status updates. Identifiers are at most 48 characters: start with an ASCII letter or digit, then use letters, digits, `.`, `_`, `/`, or `-`. Narrow terminals prioritize the item text; `/todos all` shows the full labels.
 
-The empty-panel hint suggests `/think`, which is provided by Pi Workbench—not this package. Without Workbench, ask Pi directly to create a plan.
+The empty-panel hint suggests `/think`, which is provided by Pi Workbench—not this package. The suggestion appears only when the current session actually exposes that command (`/think` or `/skill:think`); elsewhere the hint asks Pi directly to create a plan.
 
 The `ui_title` tool gives the next call of a named tool an explicit task description. Shell commands can also begin with a descriptive `# comment`. Titles do not borrow unrelated TODO text.
 

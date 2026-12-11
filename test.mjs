@@ -19,9 +19,10 @@ const { layoutFooter } = await jiti.import('./footer-layout.ts');
 const { renderModal } = await jiti.import('./modal-frame.ts');
 const { visibleWidth, Text, CURSOR_MARKER } = await import(require.resolve('@earendil-works/pi-tui'));
 const events = {}, commands = {}, shortcuts = {}, entries = [], tools = [], notifications = [];
-let resolver, widget, footerFactory, editorFactory;
+let resolver, widget, footerFactory, editorFactory, slashCommands = [];
 const pi = {
  on(name, fn) { events[name] = fn; }, registerCommand(name, def) { commands[name] = def; }, registerShortcut(key, def) { shortcuts[key] = def; },
+ getCommands() { return slashCommands; },
  registerTool(def) { if (def.name === 'todo_plan') tools.unshift(def); else tools.push(def); }, registerToolRenderer(fn) { resolver = fn; },
  appendEntry(customType, data) { entries.push({ type: 'custom', customType, data: structuredClone(data) }); },
  getThinkingLevel() { return 'high'; },
@@ -402,6 +403,18 @@ assert.equal(entries.at(-1).data.items.length, 0);
 assert.match(widget(tui, theme).render(80).join('\n'), /No tasks/);
 await events.session_start({}, ctx);
 assert.match(widget(tui, theme).render(80).join('\n'), /No tasks/);
+// The empty-state hint only advertises /think when Pi exposes that command.
+assert.doesNotMatch(widget(tui, theme).render(80).join('\n'), /\/think/);
+assert.match(widget(tui, theme).render(80).join('\n'), /ask Pi to create a plan/);
+slashCommands = [{ name: 'think', source: 'prompt', sourceInfo: { path: '/prompts/think.md', source: 'prompts', scope: 'user', origin: 'top-level' } }];
+await events.session_start({}, ctx);
+assert.match(widget(tui, theme).render(80).join('\n'), /No tasks yet · use \/think/);
+slashCommands = [{ name: 'skill:think', source: 'skill', sourceInfo: { path: '/skills/think/SKILL.md', source: 'skills', scope: 'user', origin: 'top-level' } }];
+await events.session_start({}, ctx);
+assert.match(widget(tui, theme).render(80).join('\n'), /use \/think/);
+slashCommands = [];
+await events.session_start({}, ctx);
+assert.doesNotMatch(widget(tui, theme).render(80).join('\n'), /\/think/);
 const emptyCount = entries.length;
 await events.input({ source: 'interactive', text: 'Another prompt' }, ctx);
 assert.equal(entries.length, emptyCount);
