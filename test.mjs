@@ -198,6 +198,33 @@ assert.equal(entries.length, beforeResume, 'following changes presentation only'
 assert.match(widget(tui, theme).render(80).join('\n'), /9–12 of 12.*following/);
 assert.match(widget(tui, theme).render(80).join('\n'), /✓  Next 11/);
 console.log('PASS: TODO active/next-pending/completed auto-follow, 0–50-item completion transitions, manual pause/resume, tree restoration and separate shortcuts');
+// Unfinished plans read as "resumable" while settled, not while a turn runs.
+const resumablePlan = { title: 'Resumable plan', items: [
+ { text: 'First step', status: 'completed' },
+ { text: 'Second step', status: 'in_progress' },
+ { text: 'Third step', status: 'pending' },
+] };
+await tools[0].execute('resumable', resumablePlan, undefined, undefined, ctx);
+events.agent_start();
+assert.doesNotMatch(widget(tui, theme).render(80).join('\n'), /resumable/);
+events.agent_settled();
+assert.match(widget(tui, theme).render(80).join('\n'), /resumable/);
+// Completed and empty plans never get the resumable tag.
+await tools[0].execute('resumable-done', { ...resumablePlan, items: resumablePlan.items.map(i => ({ ...i, status: 'completed' })) }, undefined, undefined, ctx);
+assert.doesNotMatch(widget(tui, theme).render(80).join('\n'), /resumable/);
+await tools[0].execute('resumable-empty', { title: 'Empty', items: [] }, undefined, undefined, ctx);
+assert.doesNotMatch(widget(tui, theme).render(80).join('\n'), /resumable/);
+// A restored unfinished plan with no running turn is resumable, and the tag
+// disappears again once a turn starts. The durable plan is never mutated.
+await tools[0].execute('resumable-restore', resumablePlan, undefined, undefined, ctx);
+await events.session_start({}, ctx);
+assert.match(widget(tui, theme).render(80).join('\n'), /resumable/);
+assert.deepEqual(entries.at(-1).data, resumablePlan, 'plan data is never mutated by state');
+events.agent_start();
+assert.doesNotMatch(widget(tui, theme).render(80).join('\n'), /resumable/);
+events.agent_settled();
+assert.match(widget(tui, theme).render(80).join('\n'), /resumable/);
+console.log('PASS: resumable TODO state follows agent activity without mutating the plan');
 await tools[0].execute('reset', plan, undefined, undefined, ctx);
 for (const width of [1, 2, 3, 4, 10, 40, 80]) {
  const component = frame(new Text('日本語 wide text\nsecond', 0, 0), 'done · 1.20s', 'bottom', s => s);

@@ -1,10 +1,15 @@
 # Changelog
 
+## 0.15.7
+
+- Label an unfinished TODO plan as **resumable** when no agent turn is running, and drop the label while a turn is active; this is presentation-only and never mutates the plan.
+- Add regression coverage for resumable/active/completed/empty and restored-plan TODO states.
+
 ## 0.15.6
 
 - Suggest `/think` in the empty TODO panel only when the session actually exposes that command, and otherwise ask Pi to create a plan.
 - Cover prompt-template and skill-command detection in the TODO unit tests and document the conditional hint.
-- Update archive installer defaults and installation examples to v0.15.6.
+- Update archive installer defaults and installation examples to v0.15.7.
 
 ## 0.15.5
 

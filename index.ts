@@ -248,17 +248,22 @@ export default function (pi: ExtensionAPI) {
     activity.updateTitle(ctx, event.toolCallId, title);
   });
   pi.on('agent_start', () => {
+    agentRunning = true;
     pulse.set('agent', true);
     activeUI?.requestRender();
   });
-  pi.on('agent_settled', () => {
+  pi.on('agent_settled', (_event, ctx) => {
+    agentRunning = false;
     pulse.set('agent', false);
     pendingTitles.clear();
+    // Repaint the TODO widget so an unfinished plan drops to "resumable" once
+    // the turn settles. Presentation-only: the plan is never mutated here.
+    if (settings.enabled && ctx?.mode === 'tui' && plan.items.length) refresh(ctx);
     // A clean fullscreen repaint clears stale rows left after streaming or
     // component height changes. Never deduplicate or modify message content.
     if (settings.enabled && activeUI?.mode === 'fullscreen') activeUI.requestRender(true);
   });
-  pi.on('session_shutdown', () => { pulse.reset(); activeUI = undefined; editorUI = undefined; promptHistory.clear(); });
+  pi.on('session_shutdown', () => { agentRunning = false; pulse.reset(); activeUI = undefined; editorUI = undefined; promptHistory.clear(); });
   pi.registerCommand('ui', {
     description: 'help | changes | settings | set <key> <value> | redraw | reset | enable',
     getArgumentCompletions: uiCommandCompletions,
@@ -291,6 +296,7 @@ export default function (pi: ExtensionAPI) {
     },
   });
   let plan = empty();
+  let agentRunning = false;
   let visible = true;
   let peek: ReturnType<TUI['showOverlay']> | undefined;
   let peekStart = 0;
@@ -324,13 +330,14 @@ export default function (pi: ExtensionAPI) {
         const shown = plan.items.slice(start, start + todoViewport.size);
         const rowWidth = width - 2 * gutterPadding(width, settings.padding);
         const workflow = workflowLabel();
+        const resumable = plan.items.some(i => i.status !== 'completed') && !agentRunning;
         if (settings.focusMode) {
           if (!plan.items.length) return [];
           const item = plan.items.find(i => i.status === 'in_progress') ?? plan.items.find(i => i.status === 'pending');
           const detail = item ? `${clean(item.text)}${roleLabel(item)}` : clean(plan.title);
-          return [gutterLine(theme.fg('accent', `TODO ${done}/${plan.items.length} · ${detail}`), width, settings.padding)];
+          return [gutterLine(theme.fg('accent', `TODO ${done}/${plan.items.length} · ${detail}${resumable ? ' · resumable' : ''}`), width, settings.padding)];
         }
-        return ['', theme.fg('accent', `TODO · ${clean(plan.title)} · ${done}/${plan.items.length}`),
+        return ['', theme.fg('accent', `TODO · ${clean(plan.title)} · ${done}/${plan.items.length}${resumable ? ' · resumable' : ''}`),
           ...(workflow ? [theme.fg('dim', `  ${workflow}`), ''] : ['']),
           ...(shown.length ? shown.map(i => {
             const row = `  ${i.status === 'completed' ? '✓' : i.status === 'in_progress' ? '▸' : '□'}  ${clean(i.text)}`;
@@ -444,6 +451,7 @@ export default function (pi: ExtensionAPI) {
             render(width) {
               const done = plan.items.filter(i => i.status === 'completed').length;
               const total = plan.items.length;
+              const resumable = plan.items.some(i => i.status !== 'completed') && !agentRunning;
               const start = Math.min(peekStart, Math.max(0, total - peekPageSize));
               const shown = plan.items.slice(start, start + peekPageSize);
               const overflowing = total > peekPageSize;
@@ -472,7 +480,7 @@ export default function (pi: ExtensionAPI) {
               if (!rows.length) rows.push(withBar('No tasks'));
               rows.push('', withBar('Commands: /todos all · /todos up/down'));
               if (overflowing) rows.push(withBar(`${start + 1}–${Math.min(total, start + shown.length)} of ${total} · Alt+K ↑ / Alt+J ↓`));
-              return renderModal(ctx.ui.theme, width, height, `TODO ${done}/${total} · ${clean(plan.title)}`, rows, '/todos peek to close', 'customMessageBg');
+              return renderModal(ctx.ui.theme, width, height, `TODO ${done}/${total} · ${clean(plan.title)}${resumable ? ' · resumable' : ''}`, rows, '/todos peek to close', 'customMessageBg');
             },
           }, { anchor: 'top-right', width: '38%', minWidth: 42, maxHeight: peekMaxHeight, margin: peekMargin, nonCapturing: true,
             visible: peekFits });
