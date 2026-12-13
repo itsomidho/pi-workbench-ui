@@ -11,7 +11,7 @@ This is a standalone Pi extension, not a Pi fork. [Pi Workbench](https://github.
 - **Tool frames:** descriptive titles, padded command/output sections, expandable previews, elapsed/timeout labels, and status colors.
 - **Quiet defaults:** muted success borders, yellow running borders, red errors.
 - **Turn usage:** provider-reported input/output and cache tokens on tool boxes, with shared-turn and tool-reported usage clearly separated.
-- **Integrated footer:** a segmented status rail for directory/branch/session, model identity, token/cache/cost statistics, context pressure, and extension statuses.
+- **Integrated footer:** a segmented status rail with `⌂` path, `⑂` branch, `|` group separators, model identity, token/cache/cost statistics, context pressure, and extension statuses.
 - **Prompt presentation:** working status in the editor border. Submitted prompts keep Pi’s native background and spacing, adding an inline `You:` label and a thick right-side bar. Native, outline, and left-accent styles are also available.
 - **Recovery:** disable custom surfaces without uninstalling the extension.
 - **Cached rendering:** avoid repeating session scans and context projections while typing.
@@ -32,7 +32,7 @@ Extensions execute with your user permissions. Review code before installation.
 curl -fsSL https://raw.githubusercontent.com/itsomidho/pi-workbench-ui/main/install.sh | bash
 ```
 
-This downloads the tagged **v0.15.8** archive into `~/.pi-workbench-ui` and registers the local directory with Pi. It requires Bash, curl, tar, Node.js 22.13+, GNU mv, and an installed `pi` command. On repeat runs it safely updates recognized older archive installs and backs up the previous copy; it refuses Git checkouts, symlinks, unrelated directories, and downgrades. Review remote scripts before running them; see [Installation and updates](docs/installation.md) for download-first instructions, options and archive updates.
+This downloads the tagged **v0.15.9** archive into `~/.pi-workbench-ui` and registers the local directory with Pi. It requires Bash, curl, tar, Node.js 22.13+, GNU mv, and an installed `pi` command. On repeat runs it safely updates recognized older archive installs and backs up the previous copy; it refuses Git checkouts, symlinks, unrelated directories, and downgrades. Review remote scripts before running them; see [Installation and updates](docs/installation.md) for download-first instructions, options and archive updates.
 
 Alternatively, let Pi manage a Git package:
 

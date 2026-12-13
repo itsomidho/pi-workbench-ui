@@ -233,7 +233,7 @@ for (const width of [1, 2, 3, 4, 10, 40, 80]) {
 }
 let disposed = false;
 const footer = footerFactory(tui, theme, { onBranchChange: () => () => { disposed = true; }, getGitBranch: () => 'main', getExtensionStatuses: () => new Map([['usage', 'quota 50%'], ['router', 'think']]) });
-assert.match(footer.render(100).join('\n'), /quota 50% · think/);
+assert.match(footer.render(100).join('\n'), /◌ quota 50% \| • think/);
 footer.dispose(); assert.ok(disposed);
 const mutedFooter = footerFactory(tui, { fg: (color, text) => `${color}:${text}` }, {
  onBranchChange: () => () => {}, getGitBranch: () => 'main',
@@ -510,11 +510,12 @@ const integrationCtx = { ...ctx, model: { provider: 'router', id: 'auto', contex
 await events.session_start({}, integrationCtx);
 const integrated = footerFactory(tui, theme, { onBranchChange: () => () => {}, getGitBranch: () => 'main', getExtensionStatuses: () => new Map([['workbench-system-usage', 'CPU: 25% · RAM: 8GB'], ['usage-limits', 'CPU: duplicate'], ['other', 'custom status']]) });
 const wide = integrated.render(240);
-assert.equal(wide.length, 3);
+assert.equal(wide.length, 2);
 assert.match(wide[0], /main.*UI session/);
-assert.match(wide[1], /↑≥110 ↓≥28 R≥900 W≥40 CH90.0% \$≥1 · ctx 23.6%\/500.0k/);
-assert.match(wide[1], /router\/auto · high → test-provider\/actual-model · high/);
-assert.match(wide[2], /CPU: 25%.*custom status/);
+assert.match(wide[0], /\|/);
+assert.match(wide[0], /↑≥110 ↓≥28 R≥900 W≥40 CH90.0% \$≥1 · ctx 23.6%\/500.0k/);
+assert.match(wide[0], /router\/auto · high → test-provider\/actual-model · high/);
+assert.match(wide[1], /⚙ CPU: 25%.*custom status/);
 assert.doesNotMatch(wide.join('\n'), /CPU: duplicate/);
 for (const width of [0, 1, 2, 3, 10, 40, 80]) {
  const lines = integrated.render(width);
@@ -547,15 +548,49 @@ assert.ok(!layoutFooter(28, { ...layoutFixture, usage: '↑≥123456789012345 �
 const styledColors = [];
 const styledFooter = layoutFooter(118, {
   ...layoutFixture,
+  path: '/a/project', shortPath: 'project', branch: 'main', session: 'session',
   statuses: 'quota: unavailable · attention needed',
   statusColor: 'warning',
   style: { fg: (color, text) => { styledColors.push(color); return `<${color}>${text}</${color}>`; } },
 });
-assert.ok(styledFooter.join('\n').includes('<accent>router/auto'), 'model identity uses accent styling');
+assert.ok(styledFooter.join('\n').includes('⌂ /a/project'), 'path uses the home icon');
+assert.ok(styledFooter.join('\n').includes('⑂ main'), 'branch uses the branch icon');
+assert.ok(styledFooter.join('\n').includes(' | '), 'groups use pipe separators');
+assert.ok(styledFooter.join('\n').includes('<accent>◈ router/auto'), 'model identity uses accent styling');
 assert.ok(styledFooter.join('\n').includes('<warning>ctx'), 'context metric uses warning styling');
 assert.ok(styledFooter.join('\n').includes('<warning>quota: unavailable'), 'status severity uses warning styling');
 assert.ok(styledColors.includes('borderMuted'), 'segment separators use border styling');
 assert.ok(styledFooter.every(row => visibleWidth(row) <= 118), 'ANSI styling preserves visible width');
+const mixedStatus = layoutFooter(240, {
+  ...layoutFixture,
+  path: '/a/project', shortPath: 'project', branch: 'main',
+  statuses: '', statusGroups: [
+    { text: 'quota: unavailable', color: 'warning', icon: '◌' },
+    { text: 'CPU: 40%', color: 'muted', icon: '⚙' },
+    { text: 'auth: expired', color: 'error', icon: '•' },
+  ],
+  style: { fg: (color, text) => `<${color}>${text}</${color}>` },
+});
+assert.ok(mixedStatus.join('\n').includes('<warning>◌ quota: unavailable'), 'unavailable quota is a warning');
+assert.ok(mixedStatus.join('\n').includes('<muted>⚙ CPU: 40%'), 'normal telemetry stays muted');
+assert.ok(mixedStatus.join('\n').includes('<error>• auth: expired'), 'genuine failure is an error');
+// Structural: the status rail gets its own deliberate second line.
+const structural = layoutFooter(240, {
+  ...layoutFixture,
+  path: '/a/project', shortPath: 'project', branch: 'main',
+  statuses: '', statusGroups: [
+    { text: 'quota: unavailable', color: 'warning', icon: '◌' },
+    { text: 'CPU: 40%', color: 'muted', icon: '⚙' },
+  ],
+  style: { fg: (_color, text) => text },
+});
+assert.equal(structural.length, 2, 'detailed footer uses two deliberate lines');
+assert.match(structural[0], /⌂ \/a\/project/);
+assert.match(structural[0], /◈ router\/auto/);
+assert.match(structural[0], /ctx 23\.6%/);
+assert.ok(!structural[0].includes('quota: unavailable'), 'status rail is not on the identity line');
+assert.match(structural[1], /quota: unavailable/);
+assert.match(structural[1], /CPU: 40%/);
 const focusFooter = layoutFooter(80, { ...layoutFixture, focus: true, statuses: '' });
 assert.equal(focusFooter.length, 1, 'focus footer keeps only essential identity metrics');
 assert.match(focusFooter[0], /ctx 23\.6%/);

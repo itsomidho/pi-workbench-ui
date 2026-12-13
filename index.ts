@@ -641,22 +641,35 @@ export default function (pi: ExtensionAPI) {
           const shortModel = clean(routed ? `router → ${physical ? last.model : 'unknown'}` : `${ctx.model?.id ?? 'no model'} · ${pi.getThinkingLevel()}`);
           // The built-in collector owns system/quota metrics. Retain the legacy
           // companion only when built-in metrics are disabled, avoiding duplicate rows.
-          const statuses = [...data.getExtensionStatuses().entries()].filter(([key]) => {
+          const statusGroups = [...data.getExtensionStatuses().entries()].filter(([key]) => {
             if (settings.focusMode && ['workbench-system-usage', 'workbench-turn-usage', 'usage-limits'].includes(key)) return false;
             return key !== 'usage-limits' || !settings.usageStatus;
           }).map(([key, value]) => {
-            if (key !== 'usage-limits') return value;
-            // This extension right-aligns its duplicate phase using NBSPs
-            // against the full terminal width. Our gutter reduces that width.
-            return stripVTControlCharacters(value).replace(/\u00a0+(?:Thinking|Running tools)\s*$/, '').trimEnd();
-          }).filter(Boolean).join(' · ');
+            let text = stripVTControlCharacters(value);
+            if (key === 'usage-limits') {
+              // This extension right-aligns its duplicate phase using NBSPs
+              // against the full terminal width. Our gutter reduces that width.
+              text = stripVTControlCharacters(value).replace(/\u00a0+(?:Thinking|Running tools)\s*$/, '').trimEnd();
+            }
+            if (!text) return [];
+            const parts = key === 'workbench-system-usage' ? text.split(' · ') : [text];
+            return parts.filter(Boolean).map(part => {
+              const color: 'error' | 'warning' | 'muted' = /\b(?:error|failed|expired|authentication|critical|exceeded)\b/i.test(part)
+                ? 'error' : /\b(?:warning|attention|remaining|quota|unavailable|loading|stale)\b/i.test(part) ? 'warning' : 'muted';
+              const icon = /^(?:quota|5h|7d)\b/i.test(part) ? '◌' : key === 'workbench-system-usage' ? '⚙' : key.includes('usage') ? '◌' : '•';
+              return { text: part, color, icon };
+            });
+          }).flat().filter((group): group is NonNullable<typeof group> => !!group);
+          const statuses = statusGroups.map(group => group.text).join(' · ');
           const inner = Math.max(0, width - Math.min(settings.padding, Math.max(0, Math.floor((width - 1) / 2))) * 2);
           if (inner === 0) return [''];
           const statusText = stripVTControlCharacters(statuses).replace(/[\r\n]/g, ' ');
-          const statusColor: 'error' | 'warning' | 'muted' = /\b(?:error|failed|unavailable|expired)\b/i.test(statusText) ? 'error' : /\b(?:warning|attention|remaining|quota)\b/i.test(statusText) ? 'warning' : 'muted';
+          const statusColor: 'error' | 'warning' | 'muted' = /\b(?:error|failed|expired|authentication|critical|exceeded)\b/i.test(statusText) ? 'error' : /\b(?:warning|attention|remaining|quota|unavailable|loading|stale)\b/i.test(statusText) ? 'warning' : 'muted';
           const rows = {
-            location, shortLocation, model: modelLine, shortModel, context, usage: formatFooterUsage(stats),
-            statuses: statusText, statusColor, compact: settings.footer === 'compact', focus: settings.focusMode,
+            location, shortLocation, path: cwd, shortPath: cwd.split(/[\\/]/).filter(Boolean).at(-1) ?? cwd,
+            branch: branch ?? undefined, session: sessionName ?? undefined,
+            model: modelLine, shortModel, context, usage: formatFooterUsage(stats),
+            statuses: statusText, statusGroups, statusColor, compact: settings.footer === 'compact', focus: settings.focusMode,
             style: { fg: (color: any, text: string) => theme.fg(color, text) },
           };
           const key = JSON.stringify([width, settings.padding, rows]);

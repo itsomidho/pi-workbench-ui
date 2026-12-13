@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.15.9
+
+- Refresh the footer with `⌂` path, `⑂` branch, and ` | ` group separators, plus accented model identity, color-coded usage/context metrics, muted location metadata, and semantic warning/error statuses.
+- Put the quota/system status rail on its own second line in detailed mode so it never wraps mid-group.
+- Treat quota loading/unavailable as a warning state, reserve red for failures/expiry/exceeded limits, and preserve the existing responsive footer priorities, compact/focus modes, and ANSI-safe width behavior.
+
 ## 0.15.8
 
 - Refresh the footer with a segmented status rail: accented model identity, color-coded usage/context metrics, muted location metadata, and semantic warning/error statuses.
