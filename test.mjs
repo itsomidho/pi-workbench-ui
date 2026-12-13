@@ -240,7 +240,8 @@ const mutedFooter = footerFactory(tui, { fg: (color, text) => `${color}:${text}`
  getExtensionStatuses: () => new Map([['usage', '\x1b[32mquota 50%\x1b[0m']]),
 });
 const mutedLines = mutedFooter.render(200);
-assert.ok(mutedLines.every(line => line.startsWith(' muted:')));
+assert.ok(mutedLines.some(line => line.includes('accent:')), 'semantic model styling survives a muted theme');
+assert.ok(mutedLines.some(line => line.includes('muted:')), 'metadata retains muted styling');
 assert.ok(!mutedLines.join('').includes('\x1b[32m'));
 assert.match(mutedLines.join(''), /quota 50%/);
 mutedFooter.dispose();
@@ -511,7 +512,7 @@ const integrated = footerFactory(tui, theme, { onBranchChange: () => () => {}, g
 const wide = integrated.render(240);
 assert.equal(wide.length, 3);
 assert.match(wide[0], /main.*UI session/);
-assert.match(wide[1], /↑≥110 ↓≥28 R≥900 W≥40 CH90.0% \$≥1 ctx 23.6%\/500.0k/);
+assert.match(wide[1], /↑≥110 ↓≥28 R≥900 W≥40 CH90.0% \$≥1 · ctx 23.6%\/500.0k/);
 assert.match(wide[1], /router\/auto · high → test-provider\/actual-model · high/);
 assert.match(wide[2], /CPU: 25%.*custom status/);
 assert.doesNotMatch(wide.join('\n'), /CPU: duplicate/);
@@ -543,6 +544,18 @@ for (const width of [0, 1, 2, 5, 20, 38, 58, 78, 118]) {
  assert.ok(layoutFooter(width, layoutFixture).every(row => visibleWidth(row) <= width));
 }
 assert.ok(!layoutFooter(28, { ...layoutFixture, usage: '↑≥123456789012345 ↓—' }).some(row => /↑≥/.test(row)), 'do not show a clipped lower bound');
+const styledColors = [];
+const styledFooter = layoutFooter(118, {
+  ...layoutFixture,
+  statuses: 'quota: unavailable · attention needed',
+  statusColor: 'warning',
+  style: { fg: (color, text) => { styledColors.push(color); return `<${color}>${text}</${color}>`; } },
+});
+assert.ok(styledFooter.join('\n').includes('<accent>router/auto'), 'model identity uses accent styling');
+assert.ok(styledFooter.join('\n').includes('<warning>ctx'), 'context metric uses warning styling');
+assert.ok(styledFooter.join('\n').includes('<warning>quota: unavailable'), 'status severity uses warning styling');
+assert.ok(styledColors.includes('borderMuted'), 'segment separators use border styling');
+assert.ok(styledFooter.every(row => visibleWidth(row) <= 118), 'ANSI styling preserves visible width');
 const focusFooter = layoutFooter(80, { ...layoutFixture, focus: true, statuses: '' });
 assert.equal(focusFooter.length, 1, 'focus footer keeps only essential identity metrics');
 assert.match(focusFooter[0], /ctx 23\.6%/);

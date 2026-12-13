@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.15.8
+
+- Refresh the footer with a segmented status rail: accented model identity, color-coded usage/context metrics, muted location metadata, and semantic warning/error statuses.
+- Preserve the existing responsive footer priorities, compact/focus modes, and ANSI-safe width behavior.
+
 ## 0.15.7
 
 - Label an unfinished TODO plan as **resumable** when no agent turn is running, and drop the label while a turn is active; this is presentation-only and never mutates the plan.

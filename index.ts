@@ -652,13 +652,16 @@ export default function (pi: ExtensionAPI) {
           }).filter(Boolean).join(' · ');
           const inner = Math.max(0, width - Math.min(settings.padding, Math.max(0, Math.floor((width - 1) / 2))) * 2);
           if (inner === 0) return [''];
+          const statusText = stripVTControlCharacters(statuses).replace(/[\r\n]/g, ' ');
+          const statusColor: 'error' | 'warning' | 'muted' = /\b(?:error|failed|unavailable|expired)\b/i.test(statusText) ? 'error' : /\b(?:warning|attention|remaining|quota)\b/i.test(statusText) ? 'warning' : 'muted';
           const rows = {
             location, shortLocation, model: modelLine, shortModel, context, usage: formatFooterUsage(stats),
-            statuses: stripVTControlCharacters(statuses).replace(/[\r\n]/g, ' '), compact: settings.footer === 'compact', focus: settings.focusMode,
+            statuses: statusText, statusColor, compact: settings.footer === 'compact', focus: settings.focusMode,
+            style: { fg: (color: any, text: string) => theme.fg(color, text) },
           };
           const key = JSON.stringify([width, settings.padding, rows]);
           if (key === footerKey) return footerLines;
-          footerLines = layoutFooter(inner, rows).map(line => gutterLine(theme.fg('muted', line), width, settings.padding));
+          footerLines = layoutFooter(inner, rows).map(line => gutterLine(line, width, settings.padding));
           footerKey = key;
           return footerLines;
         },
