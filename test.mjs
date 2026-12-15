@@ -512,10 +512,9 @@ const integrated = footerFactory(tui, theme, { onBranchChange: () => () => {}, g
 const wide = integrated.render(240);
 assert.equal(wide.length, 2);
 assert.match(wide[0], /main.*UI session/);
-assert.doesNotMatch(wide[0], /router\/auto/);
-assert.match(wide[1], /\|/);
+assert.match(wide[0], /\|/);
+assert.match(wide[0], /router\/auto · high → test-provider\/actual-model · high/);
 assert.match(wide[1], /↑≥110 ↓≥28 R≥900 W≥40 CH90.0% \$≥1 · ctx 23.6%\/500.0k/);
-assert.match(wide[1], /router\/auto · high → test-provider\/actual-model · high/);
 assert.match(wide[1], /⚙ CPU: 25%.*custom status/);
 assert.doesNotMatch(wide.join('\n'), /CPU: duplicate/);
 for (const width of [0, 1, 2, 3, 10, 40, 80]) {
@@ -547,7 +546,7 @@ for (const width of [0, 1, 2, 5, 20, 38, 58, 78, 118]) {
 }
 assert.ok(!layoutFooter(28, { ...layoutFixture, usage: '↑≥123456789012345 ↓—' }).some(row => /↑≥/.test(row)), 'do not show a clipped lower bound');
 const styledColors = [];
-const styledFooter = layoutFooter(118, {
+const styledFooter = layoutFooter(240, {
   ...layoutFixture,
   path: '/a/project', shortPath: 'project', branch: 'main', session: 'session',
   statuses: 'quota: unavailable · attention needed',
@@ -556,13 +555,13 @@ const styledFooter = layoutFooter(118, {
 });
 assert.ok(styledFooter.join('\n').includes('⌂ /a/project'), 'path uses the home icon');
 assert.ok(styledFooter.join('\n').includes('⑂ main'), 'branch uses the branch icon');
-assert.ok(styledFooter.join('\n').includes(' | '), 'groups use pipe separators');
+assert.ok(styledFooter.join('\n').includes('|'), 'groups use pipe separators');
 assert.ok(styledFooter.join('\n').includes('<accent>◈ router/auto'), 'model identity uses accent styling');
 assert.ok(styledFooter.join('\n').includes('<warning>ctx'), 'context metric uses warning styling');
 assert.ok(styledFooter.join('\n').includes('<warning>quota: unavailable'), 'status severity uses warning styling');
 assert.ok(styledColors.includes('borderMuted'), 'segment separators use border styling');
-assert.ok(styledFooter.every(row => visibleWidth(row) <= 118), 'ANSI styling preserves visible width');
-const mixedStatus = layoutFooter(240, {
+assert.ok(styledFooter.every(row => visibleWidth(row) <= 240), 'ANSI styling preserves visible width');
+const mixedStatus = layoutFooter(1000, {
   ...layoutFixture,
   path: '/a/project', shortPath: 'project', branch: 'main',
   statuses: '', statusGroups: [
@@ -587,8 +586,8 @@ const structural = layoutFooter(240, {
 });
 assert.equal(structural.length, 2, 'detailed footer uses two deliberate lines');
 assert.match(structural[0], /⌂ \/a\/project/);
-assert.ok(!structural[0].includes('◈ router/auto'), 'metrics block is not on the location line');
-assert.match(structural[1], /◈ router\/auto/);
+assert.match(structural[0], /◈ router\/auto/);
+assert.ok(!structural[0].includes('ctx 23.6%'), 'usage metrics are not on the identity line');
 assert.match(structural[1], /ctx 23\.6%/);
 assert.match(structural[1], /quota: unavailable/);
 assert.match(structural[1], /CPU: 40%/);

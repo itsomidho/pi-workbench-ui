@@ -69,11 +69,13 @@ export function layoutFooter(width: number, data: FooterRows): string[] {
     return [];
   };
   if (style && !narrow) {
-    // Detailed footer: keep location on the first line and move the highlighted
-    // model/metrics block with the status rail onto the second line.
+    // Detailed footer: keep identity (location + model) on the first line;
+    // usage/context and the status rail share the second line.
     const statuses = statusRows();
-    const metricsAndStatuses = joinGroups(model, usageLine, ...statuses);
-    rows = data.compact ? [metricsAndStatuses] : [locationGroup, metricsAndStatuses];
+    const usageAndStatuses = joinGroups(usageLine, ...statuses);
+    rows = data.compact
+      ? [joinGroups(model, usageAndStatuses)]
+      : [joinGroups(locationGroup, model), usageAndStatuses];
   } else if (style && narrow) {
     rows.push(fit(visibleWidth(data.model) <= width ? model : shortModel));
     // Treat each metric as an atomic field: don't split an exact partial

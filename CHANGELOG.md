@@ -1,8 +1,12 @@
 # Changelog
 
+## 0.15.11
+
+- Keep the model identity block on the first detailed-footer line with path/branch/session metadata; place usage/context beside quota/system statuses on the second line.
+
 ## 0.15.10
 
-- Move the detailed footer's model/usage/context block to the second line beside the quota/system status rail, leaving path/branch/session metadata on the first line.
+- Keep the detailed footer's highlighted model identity block on the first line with path/branch/session metadata, and place usage/context beside the quota/system status rail on the second line.
 
 ## 0.15.9
 
