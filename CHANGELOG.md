@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.15.10
+
+- Move the detailed footer's model/usage/context block to the second line beside the quota/system status rail, leaving path/branch/session metadata on the first line.
+
 ## 0.15.9
 
 - Refresh the footer with `⌂` path, `⑂` branch, and ` | ` group separators, plus accented model identity, color-coded usage/context metrics, muted location metadata, and semantic warning/error statuses.

@@ -512,9 +512,10 @@ const integrated = footerFactory(tui, theme, { onBranchChange: () => () => {}, g
 const wide = integrated.render(240);
 assert.equal(wide.length, 2);
 assert.match(wide[0], /main.*UI session/);
-assert.match(wide[0], /\|/);
-assert.match(wide[0], /↑≥110 ↓≥28 R≥900 W≥40 CH90.0% \$≥1 · ctx 23.6%\/500.0k/);
-assert.match(wide[0], /router\/auto · high → test-provider\/actual-model · high/);
+assert.doesNotMatch(wide[0], /router\/auto/);
+assert.match(wide[1], /\|/);
+assert.match(wide[1], /↑≥110 ↓≥28 R≥900 W≥40 CH90.0% \$≥1 · ctx 23.6%\/500.0k/);
+assert.match(wide[1], /router\/auto · high → test-provider\/actual-model · high/);
 assert.match(wide[1], /⚙ CPU: 25%.*custom status/);
 assert.doesNotMatch(wide.join('\n'), /CPU: duplicate/);
 for (const width of [0, 1, 2, 3, 10, 40, 80]) {
@@ -586,9 +587,9 @@ const structural = layoutFooter(240, {
 });
 assert.equal(structural.length, 2, 'detailed footer uses two deliberate lines');
 assert.match(structural[0], /⌂ \/a\/project/);
-assert.match(structural[0], /◈ router\/auto/);
-assert.match(structural[0], /ctx 23\.6%/);
-assert.ok(!structural[0].includes('quota: unavailable'), 'status rail is not on the identity line');
+assert.ok(!structural[0].includes('◈ router/auto'), 'metrics block is not on the location line');
+assert.match(structural[1], /◈ router\/auto/);
+assert.match(structural[1], /ctx 23\.6%/);
 assert.match(structural[1], /quota: unavailable/);
 assert.match(structural[1], /CPU: 40%/);
 const focusFooter = layoutFooter(80, { ...layoutFixture, focus: true, statuses: '' });
